@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { heroAltitude, approachSec, APPROACH_M, heroStateAt, rollDurSec } from '../src/scene/timeline.js';
+import { heroAltitude, heroStateAt, rollDurSec } from '../src/scene/timeline.js';
 import { LEVELS } from '../src/levels.js';
 import { slamGapMs } from '../src/judge.js';
 
@@ -24,16 +24,6 @@ test('高さはずっと下がり続ける（上に戻らない）', () => {
   }
 });
 
-test('高い段階は、最後の8mを見える速さで落ちる', () => {
-  expect(APPROACH_M).toBe(8);
-  expect(approachSec(3)).toBeGreaterThan(approachSec(8));
-  // 着地の approachSec 前に 8m
-  expect(heroAltitude(-approachSec(5), 5).visual).toBeCloseTo(8);
-  // 最後の 0.3 秒で動く距離は 8m 以内（画面で追える）
-  for (const i of [3, 5, 8]) {
-    expect(heroAltitude(-0.3, i).visual).toBeLessThan(8);
-  }
-});
 
 test('本当の高さの表示は、その段階の高さから始まる', () => {
   expect(heroAltitude(-LEVELS[3].fallSec, 3).real).toBeCloseTo(333);
@@ -72,32 +62,19 @@ test('1万mより下は、画面の高さと表示の高さが同じ（雲の高
   }
 });
 
-test('途中で減速しない（建物の横を落ちる間、速さは上がり続ける）', () => {
+
+
+
+test('0mまで同じ落ち方で、速さは最後まで上がり続ける（途中の切り替えなし）', () => {
   for (let i = 0; i < LEVELS.length; i++) {
     const f = LEVELS[i].fallSec;
-    const a = approachSec(i);
     const dt = 0.005;
-    let prevDrop = 0;
-    for (let s = -f; s < -a - dt; s += dt) {
+    let prev = 0;
+    for (let s = -f; s < -dt; s += dt) {
       const drop = heroAltitude(s, i).visual - heroAltitude(s + dt, i).visual;
-      expect(drop, `level ${i} s=${s.toFixed(3)}`).toBeGreaterThanOrEqual(prevDrop - 1e-9);
-      prevDrop = drop;
+      expect(drop, `level ${i} s=${s.toFixed(3)}`).toBeGreaterThanOrEqual(prev - 1e-9);
+      prev = drop;
     }
-  }
-});
-
-test('地面が見える画面に切り替わった直後も速いまま（秒速12m以上）', () => {
-  for (let i = 2; i < LEVELS.length; i++) {
-    const a = approachSec(i);
-    const dt = 0.005;
-    const v = (heroAltitude(-a, i).visual - heroAltitude(-a + dt, i).visual) / dt;
-    expect(v, `level ${i}`).toBeGreaterThanOrEqual(12);
-  }
-});
-
-test('最後の8mは 0.35〜0.55 秒で落ちきる', () => {
-  for (let i = 2; i < LEVELS.length; i++) {
-    expect(approachSec(i)).toBeGreaterThanOrEqual(0.35);
-    expect(approachSec(i)).toBeLessThanOrEqual(0.55);
+    expect(heroAltitude(-0.1, i).phase).toBe('fall');
   }
 });
