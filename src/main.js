@@ -330,7 +330,7 @@ loading.className = 'center';
 loading.style.cssText = 'position:fixed;top:50%;left:0;right:0;color:#fff;text-align:center;font:700 18px system-ui';
 loading.textContent = '読み込み中…';
 document.body.appendChild(loading);
-loadHero(scene, './models/hero.glb').then((h) => {
+loadHero(scene, './models/hero.glb.js').then((h) => {
   hero = h;
   loading.remove();
 }).catch((e) => {

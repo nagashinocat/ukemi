@@ -31,6 +31,6 @@ for f in title fall clear perfect good miss; do
     ffmpeg -loglevel error -y -t "$d" -i "out/wav/$f.raw.wav" -af "afade=t=out:st=$fo:d=0.6" "out/wav/$f.wav"
   fi
   ffmpeg -loglevel error -y -i "out/wav/$f.wav" -af "loudnorm=I=-16:TP=-1.5" -ar 44100 -c:a libvorbis -q:a 4 "$OUT/$f.ogg"
-  ffmpeg -loglevel error -y -i "out/wav/$f.wav" -af "loudnorm=I=-16:TP=-1.5" -ar 44100 -c:a aac -b:a 128k "$OUT/$f.m4a"
+  ffmpeg -loglevel error -y -i "out/wav/$f.wav" -af "loudnorm=I=-16:TP=-1.5" -ar 44100 -c:a libmp3lame -b:a 128k "$OUT/$f.mp3"
   echo "$f: $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/$f.ogg")s"
 done

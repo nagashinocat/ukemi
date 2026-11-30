@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 
-export function loadSkeleton(path = new URL('../../public/models/hero.glb', import.meta.url)) {
+export function loadSkeleton(path = new URL('../../models-src/hero.glb', import.meta.url)) {
   const buf = readFileSync(path);
   const len = buf.readUInt32LE(12);
   const json = JSON.parse(buf.subarray(20, 20 + len).toString('utf8'));

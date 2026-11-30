@@ -12,8 +12,8 @@ let noise = null;
 const ext = (() => {
   try {
     const a = document.createElement('audio');
-    return a.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a';
-  } catch { return 'm4a'; }
+    return a.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+  } catch { return 'mp3'; }
 })();
 
 // 最初のタップで呼ぶ（ブラウザは操作があるまで音を出せない）

@@ -3,10 +3,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createRig, applyPose } from './pose.js';
 import { rollKeys } from './ukemi-roll.js';
 import { POSES } from './poses.js';
+import { base64ToArrayBuffer } from './model-data.js';
 
 // 前回り受け身マン
 export async function loadHero(scene, url) {
-  const gltf = await new GLTFLoader().loadAsync(url);
+  // url: .glb.js（base64 を埋め込んだもの）か .glb
+  const loader = new GLTFLoader();
+  let gltf;
+  if (url.endsWith('.js')) {
+    const mod = await import(/* @vite-ignore */ new URL(url, location.href).href);
+    gltf = await loader.parseAsync(base64ToArrayBuffer(mod.default), '');
+  } else {
+    gltf = await loader.loadAsync(url);
+  }
   const model = gltf.scene;
   model.traverse((o) => {
     if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }

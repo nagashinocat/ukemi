@@ -42,7 +42,7 @@ npm run build    # dist/ に書き出し
 ### BGM を作り直す
 
 ```bash
-bash music/render.sh   # fluidsynth + FluidR3_GM で public/audio/ に ogg と m4a を書き出す
+bash music/render.sh   # fluidsynth + FluidR3_GM で public/audio/ に ogg と mp3 を書き出す
 ```
 
 ## 公開（GitHub Pages）

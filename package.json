@@ -7,9 +7,9 @@
     "doc": "docs"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "test": "vitest run"
+    "dev": "node scripts/embed-model.mjs && vite",
+    "build": "node scripts/embed-model.mjs && vite build",
+    "test": "node scripts/embed-model.mjs && vitest run"
   },
   "keywords": [],
   "author": "",
