@@ -10,9 +10,11 @@ html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; tou
 .hud-alt { top: 42%; font-size: 40px; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 3px 0 #c81d25, 0 0 12px rgba(0,0,0,.7); }
 .hud-bottom { bottom: calc(env(safe-area-inset-bottom) + 40px); font-size: 18px; text-shadow: 0 2px 0 #000; }
 
-.center { top: 50%; transform: translateY(-50%); padding: 0 20px; }
+.center { top: 50%; transform: translateY(-50%); padding: 0 2vw; }
 .title-sub { font-size: 16px; color: #ffd23f; text-shadow: 0 2px 0 #000; }
 .title { font-size: 52px; line-height: 1.05; margin: 6px 0 18px; color: #fff; -webkit-text-stroke: 2px #c81d25; text-shadow: 0 5px 0 #1d3aa8, 0 8px 18px rgba(0,0,0,.6); font-style: italic; }
+.logo { display: block; width: min(96vw, 520px); margin: 0 auto 14px; filter: drop-shadow(0 6px 14px rgba(0,0,0,.55)); animation: logoIn .6s cubic-bezier(.2,1.6,.4,1); }
+@keyframes logoIn { 0% { transform: scale(1.8) rotate(-6deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .howto { display: inline-block; font-size: 15px; line-height: 1.8; padding: 10px 16px; background: rgba(0,0,0,.45); border-radius: 10px; font-weight: 600; }
 .howto b { color: #ffd23f; }
 .best { margin-top: 14px; font-size: 16px; text-shadow: 0 2px 0 #000; }

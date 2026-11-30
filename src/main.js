@@ -220,6 +220,15 @@ function frame(now) {
       renderer.render(scene, camera);
       return;
     }
+    case 'clear': {
+      // 決めポーズを正面から
+      hero.setPose('heroPose', 1, 0, 0);
+      stage.setShadow(0, 0.3);
+      hero.center(tmp);
+      camera.position.set(tmp.x - 1.2, tmp.y + 0.2, tmp.z + 4.2);
+      camera.lookAt(tmp.x, tmp.y + 0.1, tmp.z);
+      break;
+    }
     default:
       break;
   }

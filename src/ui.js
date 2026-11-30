@@ -33,8 +33,7 @@ function clear() {
 export function showTitle(bestIndex) {
   clear();
   center.innerHTML = `
-    <div class="title-sub">高いところから落ちても</div>
-    <div class="title">前回り<br>受け身マン</div>
+    <img class="logo" src="./logo.webp" alt="回れ！前回り受け身マン！" />
     <div class="howto">① 地面につく瞬間に <b>タップ</b><br>② 床を打つ瞬間に <b>もう一度タップ</b></div>
     ${bestIndex >= 0 ? `<div class="best">最高記録：${LEVELS[bestIndex].name}</div>` : ''}
     <div class="blink">タップでスタート</div>`;
