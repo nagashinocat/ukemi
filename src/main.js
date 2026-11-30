@@ -205,7 +205,13 @@ function frame(now) {
       if (!c) { game.finishReplay(); break; }
       renderHero(c.sceneTimeSec, game.lastJudge, L);
       burn(hero, false);
-      if (c.cut !== lastCut) { UI.showReplay(c.cut); lastCut = c.cut; }
+      if (c.cut !== lastCut) {
+        // 角度が変わったら、受け身を始めから見せ直す（土煙や衝撃波も出し直す）
+        UI.showReplay(c.cut);
+        lastCut = c.cut;
+        clearEffects();
+        prevReplayScene = -Infinity;
+      }
       // リプレイの中でも、着地と床を打つ瞬間の演出を出し直す
       const slam = slamGapMs(L) / 1000;
       if (game.lastJudge === 'perfect' && prevReplayScene < slam && c.sceneTimeSec >= slam) {
