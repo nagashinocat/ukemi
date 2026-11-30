@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8" /><title>pose debug</title>
+<style>html,body{margin:0;background:#ddd}canvas{display:block}</style></head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { loadHero } from './src/scene/hero.js';
+// ?pose=roll&t=0.3&cam=side|top|front|back|quad
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setScissorTest(true);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 2));
+const grid = new THREE.GridHelper(10, 20, 0x444444, 0x999999);
+scene.add(grid);
+const hero = await loadHero(scene, './models/hero.glb');
+hero.setPose(q.get('pose') ?? 'roll', Number(q.get('t') ?? 0));
+const c = new THREE.Vector3();
+hero.root.updateMatrixWorld(true);
+new THREE.Box3().setFromObject(hero.root).getCenter(c);
+const cams = {
+  side: [-4, 0.2, 0], top: [0, 4, 0.01], front: [0, 0.2, 4], back: [0, 0.2, -4],
+};
+const views = q.get('cam') === 'quad' || !q.get('cam') ? ['side', 'top', 'front', 'back'] : [q.get('cam')];
+const W = innerWidth, H = innerHeight;
+views.forEach((v, i) => {
+  const cols = views.length === 1 ? 1 : 2;
+  const w = W / cols, h = views.length === 1 ? H : H / 2;
+  const x = (i % cols) * w, y = H - h - Math.floor(i / cols) * h;
+  const cam = new THREE.PerspectiveCamera(35, w / h, 0.01, 100);
+  cam.position.copy(c).add(new THREE.Vector3(...cams[v]));
+  cam.lookAt(c);
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+  renderer.render(scene, cam);
+});
+window.__ready = true;
+</script>
+</body>
+</html>
