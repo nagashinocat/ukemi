@@ -12,7 +12,8 @@ const el = (cls, html = '') => {
 const top = el('hud-top');
 const alt = el('hud-alt');
 const center = el('center');
-const judge = el('judge');
+const judge = el('judge', '<span class="rays"></span><span class="txt"></span>');
+const judgeTxt = judge.querySelector('.txt');
 const bottom = el('hud-bottom');
 const replay = el('replay', '<span class="rec">●</span> REPLAY <span class="cut"></span>');
 
@@ -24,9 +25,9 @@ export function formatMeters(m) {
 }
 
 function clear() {
-  top.innerHTML = ''; alt.textContent = ''; center.innerHTML = ''; bottom.innerHTML = '';
+  top.innerHTML = ''; altSpan.textContent = ''; center.innerHTML = ''; bottom.innerHTML = '';
   judge.className = 'judge';
-  judge.textContent = '';
+  judgeTxt.textContent = '';
   replay.classList.remove('on');
 }
 
@@ -43,25 +44,28 @@ export function showTitle(bestIndex, ready) {
 export function showFall(levelIndex) {
   clear();
   const l = LEVELS[levelIndex];
-  top.innerHTML = `<div class="stage">STAGE ${levelIndex + 1} / ${LEVELS.length}</div><div class="lvname">${l.name}</div><div class="lvh">${l.heightLabel}</div>`;
+  top.innerHTML = `<div class="stage">STAGE ${levelIndex + 1} / ${LEVELS.length}</div><div class="lvname silver-metal">${l.name}</div><div class="lvh">${l.heightLabel}</div>`;
   if (levelIndex === 0) bottom.innerHTML = '地面につく瞬間にタップ！';
 }
 
+const altSpan = document.createElement('span');
+altSpan.className = 'silver-metal';
+alt.appendChild(altSpan);
 export function setAltitude(m) {
-  alt.textContent = formatMeters(m);
+  altSpan.textContent = formatMeters(m);
 }
 
 export function showJudge(j) {
   bottom.innerHTML = '';
-  alt.textContent = '';
-  const text = { perfect: '完璧！', good: '成功', miss: '失敗…' }[j];
-  judge.textContent = text;
+  altSpan.textContent = '';
+  judgeTxt.textContent = { perfect: '完璧！', good: '成功！', miss: '失敗…' }[j];
+  judgeTxt.className = 'txt ' + ({ perfect: 'red-metal', good: 'silver-metal', miss: '' }[j]);
   judge.className = `judge on ${j}`;
 }
 
 export function showRolling() {
   bottom.innerHTML = '';
-  alt.textContent = '';
+  altSpan.textContent = '';
 }
 
 export function showReplay(cut) {
@@ -74,7 +78,7 @@ export function showResult(levelIndex, bestIndex) {
   clear();
   center.innerHTML = `
     <div class="result-label">到達</div>
-    <div class="result">${LEVELS[levelIndex].name}</div>
+    <div class="result red-metal">${LEVELS[levelIndex].name}</div>
     <div class="best">最高記録：${LEVELS[Math.max(0, bestIndex)].name}</div>
     <div class="blink">タップでもう一度（2階から）</div>`;
 }
@@ -83,7 +87,7 @@ export function showClear() {
   clear();
   center.innerHTML = `
     <div class="title-sub">月から落ちても無傷</div>
-    <div class="title">完全制覇！</div>
+    <div class="title red-metal">完全制覇！</div>
     <div class="best">前回り受け身マンは<br>地球に帰ってきた</div>
     <div class="blink">タップでもう一度</div>`;
 }

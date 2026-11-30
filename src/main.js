@@ -1,3 +1,4 @@
+import './fonts.css'; // ロゴに合わせた見出しの書体（使う文字の分だけ同梱。scripts/font-subset.mjs）
 import * as THREE from 'three';
 import { createGame } from './game.js';
 import { LEVELS } from './levels.js';

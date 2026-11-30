@@ -55,4 +55,5 @@ bash music/render.sh   # fluidsynth + FluidR3_GM で public/audio/ に ogg と m
 
 - タイトルロゴ：nagashinocat
 - 主人公の3Dモデル：Meshy で作成し Mixamo で骨入れしたもの
+- 見出しの書体：Dela Gothic One（SIL Open Font License）。`scripts/font-subset.mjs` で使う文字の分だけ同梱
 - BGM：このリポジトリの `music/compose.mjs` で作曲したオリジナル。FluidR3_GM サウンドフォントで書き出し
