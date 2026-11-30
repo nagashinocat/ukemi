@@ -155,3 +155,24 @@ test('段階を指定して始められる（確認用）', () => {
   expect(game.levelIndex).toBe(3);
   expect(game.state).toBe('falling');
 });
+
+test('落下が始まった直後(0.3秒以内)のタップは無視する（連打で即失敗しない）', () => {
+  game.start();
+  game.tap(100);
+  expect(game.state).toBe('falling');
+  game.tap(game.impactMs());
+  expect(game.state).toBe('rolling');
+});
+
+test('リプレイを飛ばした直後の2回目のタップでも失敗しない', () => {
+  game.start();
+  game.tap(game.impactMs());
+  game.tap(game.slamMs());
+  game.startReplay();
+  clock = 5000;
+  game.tap(5000);
+  expect(game.state).toBe('falling');
+  game.tap(5050);
+  expect(game.state).toBe('falling');
+  expect(game.lastJudge).toBe(null);
+});

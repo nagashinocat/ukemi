@@ -240,8 +240,7 @@ function frame(now) {
 function onStateChange(from, to) {
   const L = game.levelIndex;
   if (to === 'title') {
-    UI.showTitle(game.bestIndex);
-    Audio.playBgm('title');
+    UI.showTitle(game.bestIndex, false);
   }
   if (to === 'falling') {
     clearEffects();
@@ -268,7 +267,7 @@ function onStateChange(from, to) {
   if (to === 'result') {
     saveBest(storage, game.bestIndex);
     UI.showResult(L, game.bestIndex);
-    Audio.stopBgm();
+    Audio.playBgm('title');
   }
   if (to === 'clear') {
     saveBest(storage, game.bestIndex);
@@ -276,6 +275,8 @@ function onStateChange(from, to) {
     Audio.playBgm('clear');
   }
 }
+
+let titleShown = false;
 
 // 確認用：?debugLevel=3 で東京タワーから始める
 const debugLevel = (() => {
@@ -286,6 +287,14 @@ const debugLevel = (() => {
 // ---- 入力：タップ / クリック / スペース ----
 function press(timeStamp) {
   Audio.initAudio();
+  if (!hero) return; // 読み込み中は始めない
+  // 最初のタップは音を出してタイトル曲を流すだけ（ブラウザはタップがあるまで音を出せない）
+  if (game.state === 'title' && !titleShown) {
+    titleShown = true;
+    UI.showTitle(game.bestIndex, true);
+    Audio.playBgm('title');
+    return;
+  }
   if (game.state === 'title' || game.state === 'result' || game.state === 'clear') {
     game.start(game.state === 'title' ? debugLevel : 0);
     return;
@@ -293,6 +302,9 @@ function press(timeStamp) {
   game.tap(timeStamp);
 }
 addEventListener('pointerdown', (e) => { e.preventDefault(); press(e.timeStamp); }, { passive: false });
+// iPhone などは「指を離したとき」でないと音を出せないので、そこでも音を有効にする
+addEventListener('pointerup', () => Audio.initAudio());
+addEventListener('touchend', () => Audio.initAudio());
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Space' && e.code !== 'Enter')) return;
   e.preventDefault();

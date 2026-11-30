@@ -1,6 +1,8 @@
 import { LEVELS } from './levels.js';
 import { judgeLanding, judgeSlam, windowFor, slamGapMs } from './judge.js';
 
+const IGNORE_AFTER_START_MS = 300;
+
 // 状態: title → falling → (rolling) → landed → replay → falling | result | clear
 export function createGame({ now }) {
   let fallStart = 0;
@@ -27,6 +29,8 @@ export function createGame({ now }) {
     tap(timeMs) {
       if (pausedAt !== null) return;
       if (g.state === 'falling') {
+        // 始まった直後のタップ（連打・2回押し）は無視する
+        if (timeMs - fallStart < IGNORE_AFTER_START_MS) return;
         if (judgeLanding(timeMs, g.impactMs(), g.levelIndex) === 'hit') g.state = 'rolling';
         else land('miss');
       } else if (g.state === 'rolling') {

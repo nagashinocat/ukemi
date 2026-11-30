@@ -30,13 +30,14 @@ function clear() {
   replay.classList.remove('on');
 }
 
-export function showTitle(bestIndex) {
+// ready: 音が出せる状態（1回タップ済み）か
+export function showTitle(bestIndex, ready) {
   clear();
   center.innerHTML = `
     <img class="logo" src="./logo.webp" alt="回れ！前回り受け身マン！" />
     <div class="howto">① 地面につく瞬間に <b>タップ</b><br>② 床を打つ瞬間に <b>もう一度タップ</b></div>
     ${bestIndex >= 0 ? `<div class="best">最高記録：${LEVELS[bestIndex].name}</div>` : ''}
-    <div class="blink">タップでスタート</div>`;
+    <div class="blink">${ready ? 'タップでスタート' : '♪ タップしてはじめる'}</div>`;
 }
 
 export function showFall(levelIndex) {
