@@ -43,3 +43,8 @@ test('失敗はべちゃっのあとまで映す', () => {
   expect(p.startSec).toBe(-0.4);
   expect(p.endSec).toBe(0.9);
 });
+
+test('始まる直前（経過時間がわずかにマイナス）でも最初のカット', () => {
+  const p = replayPlan('good', 0);
+  expect(cutAt(-0.01, p)).toEqual({ cut: 'side', sceneTimeSec: -0.4 });
+});

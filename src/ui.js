@@ -1,0 +1,89 @@
+import { LEVELS } from './levels.js';
+
+const ui = document.getElementById('ui');
+const el = (cls, html = '') => {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.innerHTML = html;
+  ui.appendChild(d);
+  return d;
+};
+
+const top = el('hud-top');
+const alt = el('hud-alt');
+const center = el('center');
+const judge = el('judge');
+const bottom = el('hud-bottom');
+const replay = el('replay', '<span class="rec">●</span> REPLAY <span class="cut"></span>');
+
+const CUT_LABEL = { side: '横', top: '上', head: '頭側', feet: '脚側' };
+
+export function formatMeters(m) {
+  if (m >= 10000) return `${Math.round(m / 1000).toLocaleString('ja-JP')}km`;
+  return `${Math.max(0, Math.round(m)).toLocaleString('ja-JP')}m`;
+}
+
+function clear() {
+  top.innerHTML = ''; alt.textContent = ''; center.innerHTML = ''; bottom.innerHTML = '';
+  judge.className = 'judge';
+  judge.textContent = '';
+  replay.classList.remove('on');
+}
+
+export function showTitle(bestIndex) {
+  clear();
+  center.innerHTML = `
+    <div class="title-sub">高いところから落ちても</div>
+    <div class="title">前回り<br>受け身マン</div>
+    <div class="howto">① 地面につく瞬間に <b>タップ</b><br>② 床を打つ瞬間に <b>もう一度タップ</b></div>
+    ${bestIndex >= 0 ? `<div class="best">最高記録：${LEVELS[bestIndex].name}</div>` : ''}
+    <div class="blink">タップでスタート</div>`;
+}
+
+export function showFall(levelIndex) {
+  clear();
+  const l = LEVELS[levelIndex];
+  top.innerHTML = `<div class="stage">STAGE ${levelIndex + 1} / ${LEVELS.length}</div><div class="lvname">${l.name}</div><div class="lvh">${l.heightLabel}</div>`;
+  if (levelIndex === 0) bottom.innerHTML = '地面につく瞬間にタップ！';
+}
+
+export function setAltitude(m) {
+  alt.textContent = formatMeters(m);
+}
+
+export function showJudge(j) {
+  bottom.innerHTML = '';
+  alt.textContent = '';
+  const text = { perfect: '完璧！', good: '成功', miss: '失敗…' }[j];
+  judge.textContent = text;
+  judge.className = `judge on ${j}`;
+}
+
+export function showRolling() {
+  bottom.innerHTML = '';
+  alt.textContent = '';
+}
+
+export function showReplay(cut) {
+  judge.className = 'judge small ' + judge.className.split(' ').filter((c) => ['perfect', 'good', 'miss'].includes(c)).join(' ');
+  replay.classList.add('on');
+  replay.querySelector('.cut').textContent = CUT_LABEL[cut] ?? '';
+}
+
+export function showResult(levelIndex, bestIndex) {
+  clear();
+  center.innerHTML = `
+    <div class="result-label">到達</div>
+    <div class="result">${LEVELS[levelIndex].name}</div>
+    <div class="best">最高記録：${LEVELS[Math.max(0, bestIndex)].name}</div>
+    <div class="blink">タップでもう一度（2階から）</div>`;
+}
+
+export function showClear() {
+  clear();
+  center.innerHTML = `
+    <div class="title-sub">月から落ちても無傷</div>
+    <div class="title">完全制覇！</div>
+    <div class="best">前回り受け身マンは<br>地球に帰ってきた</div>
+    <div class="blink">タップでもう一度</div>`;
+}

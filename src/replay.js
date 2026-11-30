@@ -13,6 +13,7 @@ export function replayPlan(judge, levelIndex) {
 
 export function cutAt(elapsedSec, plan) {
   if (elapsedSec > plan.totalSec) return null;
+  elapsedSec = Math.max(0, elapsedSec);
   const i = Math.min(REPLAY_CUTS.length - 1, Math.floor(elapsedSec / plan.cutSec));
   return { cut: REPLAY_CUTS[i], sceneTimeSec: plan.startSec + elapsedSec * plan.timeScale };
 }

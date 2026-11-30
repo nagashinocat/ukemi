@@ -149,3 +149,9 @@ test('最高到達地点を覚える（失敗した段階まで到達）', () =>
   toReplay(); game.finishReplay();
   expect(game.bestIndex).toBe(3);
 });
+
+test('段階を指定して始められる（確認用）', () => {
+  game.start(3);
+  expect(game.levelIndex).toBe(3);
+  expect(game.state).toBe('falling');
+});

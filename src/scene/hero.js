@@ -20,9 +20,19 @@ export async function loadHero(scene, url) {
     root,
     rig,
     // name: 'fall' | 'roll' | 'heroPose' | 'stagger' | 'splat'、t: 0〜1
-    setPose(name, t = 0) {
+    // y, z: 地面に合わせたあとに足す高さ・前への位置
+    setPose(name, t = 0, y = 0, z = 0) {
       const pose = name === 'roll' ? rollKeys(t) : POSES[name](t);
       applyPose(rig, pose, { ground: true });
+      root.position.y += y;
+      root.position.z += z;
+      root.updateMatrixWorld(true);
+    },
+    center(out = new THREE.Vector3()) {
+      return rig.bones.get('Spine').obj.getWorldPosition(out);
+    },
+    leftHand(out = new THREE.Vector3()) {
+      return rig.bones.get('LeftHand').obj.getWorldPosition(out);
     },
   };
 }

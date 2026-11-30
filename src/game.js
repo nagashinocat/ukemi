@@ -19,8 +19,8 @@ export function createGame({ now }) {
       return Math.min(1, Math.max(0, t / (LEVELS[g.levelIndex].fallSec * 1000)));
     },
 
-    start() {
-      g.levelIndex = 0;
+    start(fromLevel = 0) {
+      g.levelIndex = fromLevel;
       beginFall();
     },
 
