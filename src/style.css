@@ -12,7 +12,7 @@ html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; tou
 .red-metal {
   background: linear-gradient(180deg, #ff8a6a 0%, #ff2a1a 30%, #c80d08 52%, #8e0603 56%, #e3271a 80%, #ff6b4a 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-text-stroke: .09em #fff; paint-order: stroke fill;
+  -webkit-text-stroke: .045em #fff; paint-order: stroke fill;
   filter: drop-shadow(0 .05em 0 #c3c9d2) drop-shadow(0 0 .02em #141729) drop-shadow(0 .09em 0 #141729) drop-shadow(0 0 .4em rgba(255, 176, 32, .6));
 }
 .silver-metal {
