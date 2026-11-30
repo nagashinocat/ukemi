@@ -319,4 +319,4 @@ loadHero(scene, './models/hero.glb').then((h) => {
 requestAnimationFrame(frame);
 
 // テスト・確認用の入口
-window.__ukemi = { game, press };
+window.__ukemi = { game, press, audio: Audio.audioState };
