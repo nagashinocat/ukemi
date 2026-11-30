@@ -48,47 +48,42 @@ function ground(group) {
   group.add(far);
 }
 
-function city(group, minX = 12) {
+function city(group, minX = 110) {
   const tex = windowTex(4, 8, '#5b6b80', '#ffe9a8');
   const m = new THREE.MeshLambertMaterial({ map: tex });
   for (let i = 0; i < 90; i++) {
-    const x = minX + rnd() * 300;
-    const z = (rnd() - 0.5) * 500;
-    const h = 8 + rnd() * rnd() * 70;
     const w = 8 + rnd() * 14;
+    const x = minX + w / 2 + rnd() * 300;
+    const z = (rnd() - 0.5) * 600;
+    const h = 8 + rnd() * rnd() * 50;
     group.add(box(w, h, w, m, x, 0, z));
-  }
-  // 手前側にも少し（カメラの後ろには置かない）
-  for (let i = 0; i < 20; i++) {
-    const z = (rnd() < 0.5 ? -1 : 1) * (20 + rnd() * 150);
-    group.add(box(8, 6 + rnd() * 20, 8, m, -10 - rnd() * 30, 0, z));
   }
 }
 
 function house(group) {
   const wall = new THREE.MeshLambertMaterial({ map: windowTex(2, 2, '#e9dcc4', '#bfe3ff') });
-  group.add(box(6, 6, 7, wall, 3.6, 0, 0));
+  group.add(box(7, 6, 6, wall, 2, 0, -4.4));
   const roof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 2.2, 4), mat(0x8b3a2e));
-  roof.position.set(3.6, 7.1, 0); roof.rotation.y = Math.PI / 4;
+  roof.position.set(2, 7.1, -4.4); roof.rotation.y = Math.PI / 4;
   group.add(roof);
   // 屋根のへり（ここから落ちる）
-  group.add(box(1.2, 0.15, 4, mat(0xcccccc), 0.6, 5.85, 0));
+  group.add(box(3, 0.15, 1.9, mat(0xcccccc), 0.2, 5.85, -0.6));
 }
 
 function school(group) {
   const wall = new THREE.MeshLambertMaterial({ map: windowTex(10, 4, '#e8e4da', '#cfe8ff') });
   wall.map.repeat.set(3, 1); wall.map.wrapS = THREE.RepeatWrapping;
-  group.add(box(10, 15, 48, wall, 6, 0, 0));
+  group.add(box(48, 15, 10, wall, 18, 0, -7.5));
   const clock = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32), mat(0xffffff));
-  clock.position.set(0.95, 12.5, 0); clock.rotation.y = -Math.PI / 2;
+  clock.position.set(-5.95, 12.5, -6); clock.rotation.y = -Math.PI / 2;
   group.add(clock);
   // 屋上のフェンス
-  group.add(box(0.1, 1.2, 48, mat(0x557755, { transparent: true, opacity: 0.6 }), 1.05, 15, 0));
+  group.add(box(48, 1.2, 0.1, mat(0x557755, { transparent: true, opacity: 0.6 }), 18, 15, -2.55));
 }
 
 function tower60(group) {
   const glass = new THREE.MeshLambertMaterial({ map: windowTex(6, 20, '#3a5a7a', '#a8d8ff') });
-  group.add(box(18, 60, 18, glass, 10, 0, 0));
+  group.add(box(18, 60, 18, glass, 6, 0, -12));
 }
 
 function tokyoTowerLike(group) {
@@ -182,7 +177,7 @@ export function buildStage(scene, levelIndex) {
   seed = 7 + levelIndex * 31;
   const group = new THREE.Group();
   ground(group);
-  city(group, levelIndex === 2 ? 22 : 14);
+  city(group, 110);
   BUILDERS[levelIndex](group);
 
   // 主人公の影（地面に近づくほど濃く小さく）

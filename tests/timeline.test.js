@@ -71,3 +71,26 @@ test('1万mより下は、画面の高さと表示の高さが同じ（雲の高
     }
   }
 });
+
+test('途中で減速しない（建物の横を落ちる間、速さは上がり続ける）', () => {
+  for (let i = 0; i < LEVELS.length; i++) {
+    const f = LEVELS[i].fallSec;
+    const a = approachSec(i);
+    const dt = 0.005;
+    let prevDrop = 0;
+    for (let s = -f; s < -a - dt; s += dt) {
+      const drop = heroAltitude(s, i).visual - heroAltitude(s + dt, i).visual;
+      expect(drop, `level ${i} s=${s.toFixed(3)}`).toBeGreaterThanOrEqual(prevDrop - 1e-9);
+      prevDrop = drop;
+    }
+  }
+});
+
+test('最後の8mも、落ち始めから止まらずに速くなっていく', () => {
+  for (const i of [3, 8]) {
+    const a = approachSec(i);
+    const dt = 0.005;
+    const first = heroAltitude(-a, i).visual - heroAltitude(-a + dt, i).visual;
+    expect(first).toBeGreaterThan(0.02);
+  }
+});

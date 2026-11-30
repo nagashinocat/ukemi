@@ -7,7 +7,6 @@ const VISUAL_TOP = [6, 15, 60, 333, 634, 3776, 10000, 30000, 60000];
 export const APPROACH_M = 8;
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回転で前に進む距離（ukemi-roll.js と同じ）
 
-const smooth = (k) => k * k * (3 - 2 * k);
 const LAST = LEVELS.length - 1;
 
 // 最後の 8m を落ちる時間。高いほど短い（速い）
@@ -40,8 +39,9 @@ export function heroAltitude(s, levelIndex) {
   }
   const a = approachSec(levelIndex);
   if (ss < -a) {
-    // 建物の横を一気に落ちる（最後の 8m の手前でいったん減速して見せる）
-    const k = smooth((ss + f) / (f - a));
+    // 建物の横を加速しながら一気に落ちる（減速しない。地面が見えるところでカメラを切り替える）
+    const u = (ss + f) / (f - a);
+    const k = u * u;
     const visual = APPROACH_M + (top - APPROACH_M) * (1 - k);
     return {
       visual,
@@ -50,8 +50,9 @@ export function heroAltitude(s, levelIndex) {
       skyProgress: k,
     };
   }
+  // 最後の 8m：止まらずに入って、さらに加速する
   const q = (ss + a) / a;
-  const visual = APPROACH_M * (1 - q * q);
+  const visual = APPROACH_M * (1 - (0.55 * q + 0.45 * q * q));
   return { visual, real: visual, phase: 'approach' };
 }
 
