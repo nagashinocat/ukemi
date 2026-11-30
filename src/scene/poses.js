@@ -28,8 +28,10 @@ const HERO = {
   RightUpLeg: [-10, 0, -18], RightLeg: [15, 0, 0],
   LeftUpLeg: [0, 0, 14], LeftLeg: [0, 0, 0],
 };
+// 受け身から立ち上がったら、こっち（カメラ側 = -X）へ振り向いてポーズ
 function heroPose(t) {
-  return { bones: lerpBones(STAND, HERO, smooth(Math.min(1, t * 2.5))) };
+  const k = smooth(Math.min(1, t * 2.5));
+  return { bones: lerpBones(STAND, HERO, k), rootQuat: q(0, -90 * k, 0) };
 }
 
 // 成功：受け身のあと、前に2歩よろける

@@ -16,7 +16,8 @@ const storage = (() => { try { return window.localStorage; } catch { return null
 
 // ---- three.js ----
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// logarithmicDepthBuffer：高い所から地面や街を見たときのちらつき（奥行きの精度不足）を防ぐ
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
@@ -221,11 +222,11 @@ function frame(now) {
       return;
     }
     case 'clear': {
-      // 決めポーズを正面から
+      // 決めポーズを正面から（主人公はカメラ側 = -X を向いている）
       hero.setPose('heroPose', 1, 0, 0);
       stage.setShadow(0, 0.3);
       hero.center(tmp);
-      camera.position.set(tmp.x - 1.2, tmp.y + 0.2, tmp.z + 4.2);
+      camera.position.set(tmp.x - 4.2, tmp.y + 0.2, tmp.z + 1.2);
       camera.lookAt(tmp.x, tmp.y + 0.1, tmp.z);
       break;
     }

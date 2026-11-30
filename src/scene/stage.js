@@ -12,6 +12,7 @@ function canvasTex(w, h, draw) {
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -38,13 +39,19 @@ function ground(group) {
     for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); }
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(200, 200);
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshLambertMaterial({ map: tex }));
+  tex.repeat.set(60, 60);
+  tex.anisotropy = 8; // 斜めから見たタイルのチラチラを抑える
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ map: tex }));
   g.rotation.x = -Math.PI / 2;
   group.add(g);
-  // 遠くの地面（高い所から見たとき用）
-  const far = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), mat(0x6f8a6a));
-  far.rotation.x = -Math.PI / 2; far.position.y = -0.05;
+  // 遠くの地面（高い所から見たとき用）。真ん中は穴を開けて、手前の地面と重ねない
+  const farShape = new THREE.Shape();
+  farShape.moveTo(-30000, -30000); farShape.lineTo(30000, -30000); farShape.lineTo(30000, 30000); farShape.lineTo(-30000, 30000);
+  const hole = new THREE.Path();
+  hole.moveTo(-120, -120); hole.lineTo(-120, 120); hole.lineTo(120, 120); hole.lineTo(120, -120);
+  farShape.holes.push(hole);
+  const far = new THREE.Mesh(new THREE.ShapeGeometry(farShape), mat(0x7d8b80));
+  far.rotation.x = -Math.PI / 2;
   group.add(far);
 }
 
