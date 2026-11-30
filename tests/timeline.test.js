@@ -86,11 +86,18 @@ test('途中で減速しない（建物の横を落ちる間、速さは上が�
   }
 });
 
-test('最後の8mも、落ち始めから止まらずに速くなっていく', () => {
-  for (const i of [3, 8]) {
+test('地面が見える画面に切り替わった直後も速いまま（秒速12m以上）', () => {
+  for (let i = 2; i < LEVELS.length; i++) {
     const a = approachSec(i);
     const dt = 0.005;
-    const first = heroAltitude(-a, i).visual - heroAltitude(-a + dt, i).visual;
-    expect(first).toBeGreaterThan(0.02);
+    const v = (heroAltitude(-a, i).visual - heroAltitude(-a + dt, i).visual) / dt;
+    expect(v, `level ${i}`).toBeGreaterThanOrEqual(12);
+  }
+});
+
+test('最後の8mは 0.35〜0.55 秒で落ちきる', () => {
+  for (let i = 2; i < LEVELS.length; i++) {
+    expect(approachSec(i)).toBeGreaterThanOrEqual(0.35);
+    expect(approachSec(i)).toBeLessThanOrEqual(0.55);
   }
 });

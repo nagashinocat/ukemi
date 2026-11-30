@@ -9,9 +9,9 @@ const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回転で前に進む距離�
 
 const LAST = LEVELS.length - 1;
 
-// 最後の 8m を落ちる時間。高いほど短い（速い）
+// 最後の 8m を落ちる時間。それまでの勢いのまま一気に落ちる。高いほど短い（速い）
 export function approachSec(levelIndex) {
-  return 1.0 + (0.65 - 1.0) * (levelIndex / LAST);
+  return 0.6 + (0.35 - 0.6) * (levelIndex / LAST);
 }
 
 export function rollDurSec(levelIndex) {
@@ -50,9 +50,9 @@ export function heroAltitude(s, levelIndex) {
       skyProgress: k,
     };
   }
-  // 最後の 8m：止まらずに入って、さらに加速する
+  // 最後の 8m：速いまま入って、さらに加速する
   const q = (ss + a) / a;
-  const visual = APPROACH_M * (1 - (0.55 * q + 0.45 * q * q));
+  const visual = APPROACH_M * (1 - (0.9 * q + 0.1 * q * q));
   return { visual, real: visual, phase: 'approach' };
 }
 
