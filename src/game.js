@@ -1,0 +1,86 @@
+import { LEVELS } from './levels.js';
+import { judgeLanding, judgeSlam, windowFor, slamGapMs } from './judge.js';
+
+// 状態: title → falling → (rolling) → landed → replay → falling | result | clear
+export function createGame({ now }) {
+  let fallStart = 0;
+  let pausedAt = null;
+
+  const g = {
+    state: 'title',
+    levelIndex: 0,
+    lastJudge: null,
+    bestIndex: -1,
+
+    impactMs: () => fallStart + LEVELS[g.levelIndex].fallSec * 1000,
+    slamMs: () => g.impactMs() + slamGapMs(g.levelIndex),
+    fallProgress() {
+      const t = (pausedAt ?? now()) - fallStart;
+      return Math.min(1, Math.max(0, t / (LEVELS[g.levelIndex].fallSec * 1000)));
+    },
+
+    start() {
+      g.levelIndex = 0;
+      beginFall();
+    },
+
+    tap(timeMs) {
+      if (pausedAt !== null) return;
+      if (g.state === 'falling') {
+        if (judgeLanding(timeMs, g.impactMs(), g.levelIndex) === 'hit') g.state = 'rolling';
+        else land('miss');
+      } else if (g.state === 'rolling') {
+        land(judgeSlam(timeMs, g.slamMs(), g.levelIndex));
+      } else if (g.state === 'replay') {
+        g.finishReplay();
+      }
+    },
+
+    update() {
+      if (pausedAt !== null) return;
+      const t = now();
+      const w = windowFor(g.levelIndex);
+      if (g.state === 'falling' && t > g.impactMs() + w.landingMs) land('miss');
+      else if (g.state === 'rolling' && t > g.slamMs() + w.slamMs) land('good');
+    },
+
+    pause() {
+      if (pausedAt === null) pausedAt = now();
+    },
+    resume() {
+      if (pausedAt === null) return;
+      fallStart += now() - pausedAt;
+      pausedAt = null;
+    },
+
+    startReplay() {
+      if (g.state === 'landed') g.state = 'replay';
+    },
+
+    finishReplay() {
+      if (g.state !== 'replay') return;
+      if (g.lastJudge === 'miss') {
+        g.state = 'result';
+      } else if (g.levelIndex === LEVELS.length - 1) {
+        g.state = 'clear';
+      } else {
+        g.levelIndex += 1;
+        beginFall();
+      }
+    },
+  };
+
+  function beginFall() {
+    g.lastJudge = null;
+    fallStart = now();
+    g.state = 'falling';
+  }
+
+  function land(judge) {
+    g.lastJudge = judge;
+    g.bestIndex = Math.max(g.bestIndex, g.levelIndex);
+    g.state = 'landed';
+  }
+
+  return g;
+}
