@@ -177,3 +177,20 @@ test('リプレイを飛ばした直後の2回目のタップでも失敗しな�
   expect(game.state).toBe('falling');
   expect(game.lastJudge).toBe(null);
 });
+
+test('最後にクリアした段階を覚える（動画に使う）', () => {
+  game.start();
+  expect(game.lastCleared).toBe(null);
+  game.tap(game.impactMs());
+  game.tap(game.slamMs());
+  expect(game.lastCleared).toEqual({ levelIndex: 0, judge: 'perfect' });
+  game.startReplay(); game.finishReplay();
+  game.tap(game.impactMs());
+  clock = game.slamMs() + 1000; game.update();
+  expect(game.lastCleared).toEqual({ levelIndex: 1, judge: 'good' });
+  game.startReplay(); game.finishReplay();
+  game.tap(game.impactMs() - 1000); // 失敗
+  expect(game.lastCleared).toEqual({ levelIndex: 1, judge: 'good' });
+  game.start();
+  expect(game.lastCleared).toBe(null);
+});

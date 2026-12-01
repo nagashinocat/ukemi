@@ -11,6 +11,8 @@ import { sideCamera, snapSideCamera, replayCamera, shake, applyShake } from './s
 import { initEffects, dust, shockwave, burn, updateEffects, clearEffects } from './scene/effects.js';
 import { heroAltitude, heroStateAt, rollDurSec } from './scene/timeline.js';
 import * as UI from './ui.js';
+import { pickMimeType, extensionFor, clipRange, shareText, shareTextFail, xIntentUrl } from './share.js';
+import { loadOverlayAssets, drawOverlay } from './overlay.js';
 import * as Audio from './audio.js';
 
 const LAST = LEVELS.length - 1;
@@ -168,7 +170,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
-  if (!hero || pausedAt !== null) return;
+  if (!hero || pausedAt !== null || recording) return;
 
   game.update();
   const L = game.levelIndex;
@@ -277,13 +279,18 @@ function onStateChange(from, to) {
   }
   if (to === 'result') {
     saveBest(storage, game.bestIndex);
-    UI.showResult(L, game.bestIndex);
+    const lc = game.lastCleared;
+    UI.showResult(L, game.bestIndex, { canVideo: canRecord() && !!lc, clearedName: lc ? LEVELS[lc.levelIndex].name : '' });
+    UI.setXLink(xIntentUrl(lc ? shareText(lc.levelIndex, false) : shareTextFail(), shareUrl));
     Audio.playBgm('title');
+    resetClip();
   }
   if (to === 'clear') {
     saveBest(storage, game.bestIndex);
-    UI.showClear();
+    UI.showClear({ canVideo: canRecord() });
+    UI.setXLink(xIntentUrl(shareText(LEVELS.length - 1, true), shareUrl));
     Audio.playBgm('clear');
+    resetClip();
   }
 }
 
@@ -306,19 +313,26 @@ function press(timeStamp) {
     Audio.playBgm('title');
     return;
   }
-  if (game.state === 'title' || game.state === 'result' || game.state === 'clear') {
-    game.start(game.state === 'title' ? debugLevel : 0);
+  if (game.state === 'title') {
+    game.start(debugLevel);
     return;
   }
+  if (game.state === 'result' || game.state === 'clear') return; // 「もう一度」ボタンで始める
   game.tap(timeStamp);
 }
-addEventListener('pointerdown', (e) => { e.preventDefault(); press(e.timeStamp); }, { passive: false });
+addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('.actions, .making')) return; // ボタンや動画はそれぞれで扱う
+  e.preventDefault();
+  press(e.timeStamp);
+}, { passive: false });
 // iPhone などは「指を離したとき」でないと音を出せないので、そこでも音を有効にする
 addEventListener('pointerup', () => Audio.initAudio());
 addEventListener('touchend', () => Audio.initAudio());
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Space' && e.code !== 'Enter')) return;
+  if (recording) return;
   e.preventDefault();
+  if (game.state === 'result' || game.state === 'clear') { game.start(0); return; }
   press(e.timeStamp);
 });
 
@@ -333,6 +347,156 @@ document.addEventListener('visibilitychange', () => {
     lastFrame = performance.now();
     if (['falling', 'rolling', 'landed', 'replay'].includes(game.state)) Audio.playBgm('fall', { rate: 1 + 0.15 * (game.levelIndex / LAST) });
   }
+});
+
+// ---- 結果の動画と共有 ----
+let recording = false;
+let clip = null; // { blob, url, ext }
+const inArtifact = typeof window.claude?.use === 'function';
+const shareUrl = inArtifact ? '' : location.origin + location.pathname;
+const downloadsReady = inArtifact ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+
+function canRecord() {
+  return typeof MediaRecorder !== 'undefined'
+    && typeof HTMLCanvasElement.prototype.captureStream === 'function'
+    && !!pickMimeType((t) => MediaRecorder.isTypeSupported(t));
+}
+
+function resetClip() {
+  if (clip) URL.revokeObjectURL(clip.url);
+  clip = null;
+}
+
+// 最後にクリアした段階の「落下から着地まで」を横から再生しながら録画する
+async function makeClip() {
+  const target = game.state === 'clear' ? { levelIndex: LEVELS.length - 1, judge: game.lastJudge } : game.lastCleared;
+  if (recording || !target || !canRecord()) return;
+  recording = true;
+  UI.showMaking(true);
+  const W = 720, H = 1280;
+  try {
+    await loadOverlayAssets();
+    const { levelIndex: L, judge } = target;
+    const mime = pickMimeType((t) => MediaRecorder.isTypeSupported(t));
+    const rec = document.createElement('canvas');
+    rec.width = W; rec.height = H;
+    const ctx2d = rec.getContext('2d');
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    ensureStage(L);
+    clearEffects();
+
+    const stream = rec.captureStream(30);
+    Audio.recordingAudioStream()?.getAudioTracks().forEach((t) => stream.addTrack(t));
+    const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+    const chunks = [];
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((r) => { mr.onstop = r; });
+
+    const { startSec, endSec } = clipRange(L);
+    const slam = slamGapMs(L) / 1000;
+    renderHero(startSec, judge, L);
+    snapSideCamera(camera, hero.root.position.y, 0);
+    Audio.stopBgm();
+    Audio.playBgm('fall', { rate: 1 + 0.15 * (L / LAST) });
+    mr.start(200);
+
+    await new Promise((resolve) => {
+      const t0 = performance.now();
+      let last = t0;
+      let prevS = -Infinity;
+      const step = (now) => {
+        const s = startSec + (now - t0) / 1000;
+        const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+        last = now;
+        const alt = renderHero(visualTime(s, judge, L), judge, L);
+        burn(hero, LEVELS[L].id === 'moon' && alt.real < 150000 && alt.real > 20000, dt);
+        if (prevS < 0 && s >= 0) { Audio.playSfx('land'); dust(new THREE.Vector3(0, 0, 0.4), 0.15); }
+        if (prevS < slam && s >= slam) {
+          if (judge === 'perfect') { shockwave(hero.leftHand(tmp)); shake(camera, 0.35); Audio.playSfx('slam'); }
+          Audio.playJingle(judge);
+        }
+        prevS = s;
+        sideCamera(camera, Math.max(0, hero.root.position.y), hero.root.position.z, s < 0 ? 'fall' : 'ground', dt);
+        updateEffects(dt);
+        stage.update(dt);
+        applyShake(camera, dt);
+        renderer.render(scene, camera);
+        ctx2d.drawImage(renderer.domElement, 0, 0, W, H);
+        drawOverlay(ctx2d, W, H, { levelIndex: L, altitude: s < 0 ? alt.real : null, judge, judgeShown: s >= slam, s });
+        if (s < endSec) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+    mr.stop();
+    await stopped;
+    const blob = new Blob(chunks, { type: mime.split(';')[0] });
+    resetClip();
+    clip = { blob, url: URL.createObjectURL(blob), ext: extensionFor(mime) };
+  } catch (e) {
+    console.error(e);
+    UI.toast('動画をつくれませんでした');
+  } finally {
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    resize();
+    clearEffects();
+    burn(hero, false);
+    Audio.playBgm(game.state === 'clear' ? 'clear' : 'title');
+    UI.showMaking(false);
+    recording = false;
+  }
+  if (!clip) return;
+  const file = new File([clip.blob], `maemawari-ukemi-man.${clip.ext}`, { type: clip.blob.type });
+  const canShare = !inArtifact && !!navigator.canShare?.({ files: [file] });
+  const canSave = !!(await downloadsReady);
+  UI.showVideoReady(clip.url, { canShare, canSave: canSave || (!canShare && !inArtifact) });
+}
+
+function shareTextNow() {
+  if (game.state === 'clear') return shareText(LEVELS.length - 1, true);
+  return game.lastCleared ? shareText(game.lastCleared.levelIndex, false) : shareTextFail();
+}
+
+async function shareClip() {
+  if (!clip) return;
+  const file = new File([clip.blob], `maemawari-ukemi-man.${clip.ext}`, { type: clip.blob.type });
+  try {
+    await navigator.share({ files: [file], text: shareUrl ? `${shareTextNow()}\n${shareUrl}` : shareTextNow() });
+  } catch (e) {
+    if (e?.name !== 'AbortError') UI.toast('共有できませんでした');
+  }
+}
+
+async function saveClip() {
+  if (!clip) return;
+  const filename = `maemawari-ukemi-man.${clip.ext}`;
+  const dl = await downloadsReady;
+  if (dl) {
+    try {
+      await dl.save({ filename, data: clip.blob });
+      UI.toast('動画を保存しました');
+    } catch (e) {
+      if (e?.code !== 'declined') UI.toast('保存できませんでした');
+    }
+    return;
+  }
+  // 普通のサイトで共有シートが使えないとき（PCなど）：そのままダウンロード
+  const a = document.createElement('a');
+  a.href = clip.url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+document.getElementById('ui').addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-act]');
+  if (!b || recording) return;
+  const act = b.dataset.act;
+  if (act === 'video') makeClip();
+  if (act === 'share') shareClip();
+  if (act === 'save') saveClip();
+  if (act === 'again') game.start(0);
 });
 
 // ---- 起動 ----

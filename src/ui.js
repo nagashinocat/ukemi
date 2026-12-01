@@ -15,14 +15,14 @@ const center = el('center');
 const judge = el('judge', '<span class="rays"></span><span class="txt"></span>');
 const judgeTxt = judge.querySelector('.txt');
 const bottom = el('hud-bottom');
+const making = el('making', '<div class="making-in">🎬 動画をつくっています…</div>');
+const toastEl = el('toast');
 const replay = el('replay', '<span class="rec">●</span> REPLAY <span class="cut"></span>');
 
 const CUT_LABEL = { side: '横', top: '上', head: '頭側', feet: '脚側' };
 
-export function formatMeters(m) {
-  if (m >= 10000) return `${Math.round(m / 1000).toLocaleString('ja-JP')}km`;
-  return `${Math.max(0, Math.round(m)).toLocaleString('ja-JP')}m`;
-}
+import { formatMeters } from './format.js';
+export { formatMeters };
 
 function clear() {
   top.innerHTML = ''; altSpan.textContent = ''; center.innerHTML = ''; bottom.innerHTML = '';
@@ -74,20 +74,63 @@ export function showReplay(cut) {
   replay.querySelector('.cut').textContent = CUT_LABEL[cut] ?? '';
 }
 
-export function showResult(levelIndex, bestIndex) {
+// 結果画面のボタン。canVideo: 動画を作れるか
+function actionsHtml(canVideo) {
+  return `<div class="actions">
+    ${canVideo ? '<button class="btn primary" data-act="video">🎬 動画をつくる</button>' : ''}
+    <a class="btn x" data-act="x" target="_blank" rel="noopener">Xに投稿</a>
+    <button class="btn" data-act="again">もう一度（2階から）</button>
+  </div>`;
+}
+
+export function showResult(levelIndex, bestIndex, { canVideo, clearedName }) {
   clear();
   center.innerHTML = `
     <div class="result-label">到達</div>
     <div class="result red-metal">${LEVELS[levelIndex].name}</div>
     <div class="best">最高記録：${LEVELS[Math.max(0, bestIndex)].name}</div>
-    <div class="blink">タップでもう一度（2階から）</div>`;
+    ${canVideo ? `<div class="note">動画は最後にクリアした「${clearedName}」</div>` : ''}
+    ${actionsHtml(canVideo)}`;
 }
 
-export function showClear() {
+export function showClear({ canVideo }) {
   clear();
   center.innerHTML = `
     <div class="title-sub">月から落ちても無傷</div>
     <div class="title red-metal">完全制覇！</div>
     <div class="best">前回り受け身マンは<br>地球に帰ってきた</div>
-    <div class="blink">タップでもう一度</div>`;
+    ${actionsHtml(canVideo)}`;
+}
+
+export function setXLink(href) {
+  const a = center.querySelector('[data-act="x"]');
+  if (a) a.href = href;
+}
+
+// 動画をつくっている間
+export function showMaking(on) {
+  making.classList.toggle('on', on);
+}
+
+// できた動画を見せて、共有・保存のボタンを出す
+export function showVideoReady(url, { canShare, canSave }) {
+  const box = center.querySelector('.actions');
+  if (!box) return;
+  const v = document.createElement('video');
+  v.className = 'clip';
+  v.src = url; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+  v.setAttribute('playsinline', '');
+  box.querySelector('[data-act="video"]')?.remove();
+  const btns = [];
+  if (canShare) btns.push('<button class="btn primary" data-act="share">共有する</button>');
+  if (canSave) btns.push('<button class="btn primary" data-act="save">動画を保存</button>');
+  box.insertAdjacentHTML('afterbegin', btns.join(''));
+  box.prepend(v);
+}
+
+export function toast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.add('on');
+  clearTimeout(toastEl._t);
+  toastEl._t = setTimeout(() => toastEl.classList.remove('on'), 2600);
 }

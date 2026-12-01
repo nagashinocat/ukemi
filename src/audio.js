@@ -125,3 +125,14 @@ export function playSfx(name) {
 export function audioState() {
   return { ctx: ctx?.state ?? 'none', loaded: Object.keys(buffers), bgm: bgm?.name ?? null, rate: bgm?.src.playbackRate.value ?? null };
 }
+
+// 録画用：鳴っている音（BGM・効果音）をそのまま取り出す
+let recDest = null;
+export function recordingAudioStream() {
+  if (!ctx || !ctx.createMediaStreamDestination) return null;
+  if (!recDest) {
+    recDest = ctx.createMediaStreamDestination();
+    master.connect(recDest);
+  }
+  return recDest.stream;
+}

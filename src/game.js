@@ -13,6 +13,7 @@ export function createGame({ now }) {
     levelIndex: 0,
     lastJudge: null,
     bestIndex: -1,
+    lastCleared: null, // { levelIndex, judge } 最後にクリアした段階（結果の動画に使う）
 
     impactMs: () => fallStart + LEVELS[g.levelIndex].fallSec * 1000,
     slamMs: () => g.impactMs() + slamGapMs(g.levelIndex),
@@ -23,6 +24,7 @@ export function createGame({ now }) {
 
     start(fromLevel = 0) {
       g.levelIndex = fromLevel;
+      g.lastCleared = null;
       beginFall();
     },
 
@@ -82,6 +84,7 @@ export function createGame({ now }) {
 
   function land(judge) {
     g.lastJudge = judge;
+    if (judge !== 'miss') g.lastCleared = { levelIndex: g.levelIndex, judge };
     g.bestIndex = Math.max(g.bestIndex, g.levelIndex);
     g.state = 'landed';
   }
