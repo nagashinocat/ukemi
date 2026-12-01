@@ -353,7 +353,9 @@ document.addEventListener('visibilitychange', () => {
 let recording = false;
 let clip = null; // { blob, url, ext }
 const inArtifact = typeof window.claude?.use === 'function';
-const shareUrl = inArtifact ? '' : location.origin + location.pathname;
+// 投稿に入れる遊び場所のリンク（Claude のリンクで開いているときは、公開用のリンク）
+const ARTIFACT_URL = 'https://claude.ai/artifact/5jZH9yEDWooWyzkDXbnNYd';
+const shareUrl = inArtifact ? ARTIFACT_URL : location.origin + location.pathname;
 const downloadsReady = inArtifact ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
 
 function canRecord() {
