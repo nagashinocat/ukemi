@@ -7,7 +7,7 @@ test('カットは 横 → 上 → 頭側 → 脚側', () => {
 });
 
 test('1カットで受け身をまるごと映す（着地の少し前から、立ち上がるまで）', () => {
-  for (const lv of [0, 8]) {
+  for (const lv of [0, 21]) {
     const p = replayPlan('good', lv);
     expect(p.startSec).toBeLessThan(0);
     expect(p.endSec).toBeGreaterThanOrEqual(rollDurSec(lv));

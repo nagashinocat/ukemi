@@ -13,6 +13,7 @@ import { heroAltitude, heroStateAt, rollDurSec } from './scene/timeline.js';
 import * as UI from './ui.js';
 import * as Audio from './audio.js';
 
+const LAST = LEVELS.length - 1;
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 
 // ---- three.js ----
@@ -67,9 +68,9 @@ moon.renderOrder = -1;
 camera.add(moon);
 
 function updatePlanets(levelIndex, alt) {
-  const space = levelIndex >= 7 && alt.visual > 12000;
+  const space = alt.visual > 12000;
   earth.visible = space;
-  moon.visible = levelIndex === 8 && alt.visual > 30000;
+  moon.visible = LEVELS[levelIndex].id === 'moon' && alt.visual > 30000;
   if (!space) return;
   // 高度が下がるほど地球が大きく、画面下から迫ってくる
   const k = Math.min(1, (alt.visual - 12000) / 48000);
@@ -157,8 +158,8 @@ function onJudge(j, levelIndex) {
     shake(camera, 0.35);
     Audio.playSfx('slam');
   } else if (j === 'miss') {
-    dust(new THREE.Vector3(0, 0, 0.6), 0.4 + 0.6 * (levelIndex / 8));
-    shake(camera, 0.3 + 0.5 * (levelIndex / 8));
+    dust(new THREE.Vector3(0, 0, 0.6), 0.4 + 0.6 * (levelIndex / LAST));
+    shake(camera, 0.3 + 0.5 * (levelIndex / LAST));
     Audio.playSfx('splat');
   }
 }
@@ -193,7 +194,7 @@ function frame(now) {
       const outcome = game.lastJudge ?? 'good';
       const alt = renderHero(visualTime(s, outcome, L), outcome, L);
       if (game.state === 'falling') UI.setAltitude(alt.real);
-      burn(hero, L === 8 && alt.real < 150000 && alt.real > 20000, dt);
+      burn(hero, LEVELS[L].id === 'moon' && alt.real < 150000 && alt.real > 20000, dt);
       sideCamera(camera, Math.max(0, hero.root.position.y), hero.root.position.z, alt.phase, dt);
       if (game.state === 'landed' && s > holdSec(game.lastJudge, L)) {
         game.startReplay();
@@ -257,7 +258,7 @@ function onStateChange(from, to) {
     const s0 = -LEVELS[L].fallSec;
     hero.setPose('fall', 0, heroAltitude(s0, L).visual, 0);
     snapSideCamera(camera, hero.root.position.y, 0);
-    Audio.playBgm('fall', { rate: 1 + 0.15 * (L / 8) });
+    Audio.playBgm('fall', { rate: 1 + 0.15 * (L / LAST) });
   }
   if (to === 'rolling') {
     UI.showRolling();
@@ -328,7 +329,7 @@ document.addEventListener('visibilitychange', () => {
     pausedAt = null;
     game.resume();
     lastFrame = performance.now();
-    if (['falling', 'rolling', 'landed', 'replay'].includes(game.state)) Audio.playBgm('fall', { rate: 1 + 0.15 * (game.levelIndex / 8) });
+    if (['falling', 'rolling', 'landed', 'replay'].includes(game.state)) Audio.playBgm('fall', { rate: 1 + 0.15 * (game.levelIndex / LAST) });
   }
 });
 

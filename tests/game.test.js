@@ -1,6 +1,7 @@
 import { test, expect, beforeEach } from 'vitest';
 import { createGame } from '../src/game.js';
 import { windowFor } from '../src/judge.js';
+import { LEVELS } from '../src/levels.js';
 
 let clock;
 let game;
@@ -128,14 +129,14 @@ test('落下の進み具合は0から1', () => {
 
 test('月で成功するとクリア', () => {
   game.start();
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < LEVELS.length; i++) {
     expect(game.levelIndex).toBe(i);
     game.tap(game.impactMs());
     game.tap(game.slamMs());
     toReplay(); game.finishReplay();
   }
   expect(game.state).toBe('clear');
-  expect(game.bestIndex).toBe(8);
+  expect(game.bestIndex).toBe(LEVELS.length - 1);
 });
 
 test('最高到達地点を覚える（失敗した段階まで到達）', () => {

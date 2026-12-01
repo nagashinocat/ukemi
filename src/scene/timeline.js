@@ -1,12 +1,8 @@
 import { LEVELS } from '../levels.js';
 import { slamGapMs } from '../judge.js';
 
-// 本当の高さ（メーター表示用）と、画面の中で落とす高さ
-export const REAL_M = [6, 15, 60, 333, 634, 3776, 10000, 400000, 384400000];
-const VISUAL_TOP = [6, 15, 60, 333, 634, 3776, 10000, 30000, 60000];
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回転で前に進む距離（ukemi-roll.js と同じ）
 
-const LAST = LEVELS.length - 1;
 
 export function rollDurSec(levelIndex) {
   return slamGapMs(levelIndex) / 1000 / 0.8;
@@ -24,11 +20,11 @@ function realFromVisual(visual, top, real) {
 // 落ち始めから 0m まで同じ落ち方（加速し続ける）。途中で速さを変えない
 export function heroAltitude(s, levelIndex) {
   const f = LEVELS[levelIndex].fallSec;
-  const top = VISUAL_TOP[levelIndex];
+  const top = LEVELS[levelIndex].visualTop;
   const ss = Math.min(0, Math.max(-f, s));
   const u = (ss + f) / f;
   const visual = top * (1 - u * u);
-  return { visual, real: realFromVisual(visual, top, REAL_M[levelIndex]), phase: 'fall' };
+  return { visual, real: realFromVisual(visual, top, LEVELS[levelIndex].realM), phase: 'fall' };
 }
 
 // その瞬間の主人公のポーズと位置。プレイ中もリプレイも同じものを使う

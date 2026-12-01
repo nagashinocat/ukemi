@@ -26,8 +26,8 @@ test('高さはずっと下がり続ける（上に戻らない）', () => {
 
 
 test('本当の高さの表示は、その段階の高さから始まる', () => {
-  expect(heroAltitude(-LEVELS[3].fallSec, 3).real).toBeCloseTo(333);
-  expect(heroAltitude(-LEVELS[8].fallSec, 8).real).toBeCloseTo(384400000);
+  expect(heroAltitude(-LEVELS[9].fallSec, 9).real).toBeCloseTo(333);
+  expect(heroAltitude(-LEVELS[21].fallSec, 21).real).toBeCloseTo(384400000);
 });
 
 test('着地前は落下中、着地後は受け身', () => {
@@ -52,7 +52,7 @@ test('失敗は着地からべちゃっ', () => {
 });
 
 test('1万mより下は、画面の高さと表示の高さが同じ（雲の高さで何万kmと出ない）', () => {
-  for (const i of [6, 7, 8]) {
+  for (const i of [16, 17, 18, 19, 20, 21]) {
     const f = LEVELS[i].fallSec;
     for (let s = -f; s <= 0; s += 0.01) {
       const a = heroAltitude(s, i);
