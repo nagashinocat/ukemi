@@ -225,6 +225,7 @@ function frame(now) {
       prevReplayScene = c.sceneTimeSec;
       replayCamera(camera, c.cut, hero.center(tmp));
       updateEffects(dt * plan.timeScale);
+      stage.update(dt * plan.timeScale);
       applyShake(camera, dt);
       renderer.render(scene, camera);
       return;
@@ -242,6 +243,7 @@ function frame(now) {
       break;
   }
   updateEffects(dt);
+  stage?.update(dt);
   applyShake(camera, dt);
   renderer.render(scene, camera);
 }

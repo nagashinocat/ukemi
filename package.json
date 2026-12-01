@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "node scripts/embed-model.mjs && vite",
-    "build": "node scripts/embed-model.mjs && vite build",
+    "build": "node scripts/embed-model.mjs && node scripts/font-subset.mjs && vite build",
     "test": "node scripts/embed-model.mjs && vitest run"
   },
   "keywords": [],
