@@ -384,6 +384,8 @@ async function makeClip() {
     renderer.setPixelRatio(1);
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
+    // 動画では主人公を少し下に映して、上のロゴ・文字と顔が重ならないようにする
+    camera.setViewOffset(W, H, 0, -H * 0.17, W, H);
     camera.updateProjectionMatrix();
     ensureStage(L);
     clearEffects();
@@ -440,6 +442,7 @@ async function makeClip() {
     console.error(e);
     UI.toast('動画をつくれませんでした');
   } finally {
+    camera.clearViewOffset();
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     resize();
     clearEffects();

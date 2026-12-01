@@ -90,7 +90,7 @@ export function drawOverlay(ctx, W, H, { levelIndex, altitude, judge, judgeShown
   ctx.restore();
   metalText(ctx, l.name, W / 2, H * 0.26, Math.min(W * 0.085, (W * 0.9) / Math.max(4, l.name.length)), 'silver');
 
-  if (altitude !== null) metalText(ctx, formatMeters(altitude), W / 2, H * 0.47, W * 0.11, 'silver');
+  if (altitude !== null) metalText(ctx, formatMeters(altitude), W / 2, H * 0.87, W * 0.11, 'silver');
 
   if (judgeShown) {
     if (judge === 'perfect') rays(ctx, W / 2, H * 0.36, W * 0.55, s);
@@ -102,6 +102,6 @@ export function drawOverlay(ctx, W, H, { levelIndex, altitude, judge, judgeShown
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fff';
   ctx.shadowColor = INK; ctx.shadowOffsetY = 3;
-  ctx.fillText('#前回り受け身マン', W / 2, H * 0.95);
+  ctx.fillText('#前回り受け身マン', W / 2, H * 0.965);
   ctx.restore();
 }
