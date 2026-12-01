@@ -6,6 +6,7 @@ const FONT = '"Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif';
 const INK = '#141729';
 
 let logo = null;
+export const getLogo = () => logo;
 export function loadOverlayAssets() {
   if (logo) return Promise.resolve();
   logo = new Image();
@@ -17,7 +18,7 @@ export function loadOverlayAssets() {
 }
 
 // ロゴと同じ「赤い金属」「銀」の文字
-function metalText(ctx, text, x, y, size, kind) {
+export function metalText(ctx, text, x, y, size, kind) {
   ctx.save();
   ctx.translate(x, y);
   ctx.transform(1, 0, -0.14, 1, 0, 0); // 斜め
@@ -54,7 +55,7 @@ function metalText(ctx, text, x, y, size, kind) {
   ctx.restore();
 }
 
-function rays(ctx, x, y, r, t) {
+export function rays(ctx, x, y, r, t) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(t * 0.8);

@@ -521,3 +521,16 @@ requestAnimationFrame(frame);
 
 // テスト・確認用の入口
 window.__ukemi = { game, press, audio: Audio.audioState };
+
+// 宣伝動画の撮影用（?film=1 のときだけ読み込む）
+if (new URLSearchParams(location.search).has('film')) {
+  document.getElementById('ui').style.display = 'none';
+  const wait = setInterval(() => {
+    if (!hero) return;
+    clearInterval(wait);
+    import('./film.js').then((m) => m.setupFilm({
+      renderer, scene, camera, hero, ensureStage, getStage: () => stage, renderHero, visualTime,
+      stop: () => { recording = true; }, // 通常の描画を止める
+    }));
+  }, 100);
+}
