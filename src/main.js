@@ -188,7 +188,7 @@ function pinchCamera(s, levelIndex, dt, snap = false) {
   } else {
     side();
   }
-  const k = snap ? 1 : 1 - Math.exp(-dt * (s < 0 ? 9 : 4));
+  const k = snap ? 1 : 1 - Math.exp(-dt * (s < 0 ? 9 : 8)); // 吹っ飛ぶ主人公をしっかり追う
   camera.position.lerp(camWant, k);
   pinchLook.lerp(lookWant, k);
   camera.lookAt(pinchLook);

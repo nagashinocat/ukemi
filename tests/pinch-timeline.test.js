@@ -21,7 +21,7 @@ test('ぶつかる前は受け身に入っていない、ぶつかったら横�
   const i = idx('bull');
   expect(pinchHeroAt(-0.5, 'good', i).pose).not.toBe('roll');
   const fly = pinchHeroAt(PINCH[i].fly / 2, 'good', i);
-  expect(fly.pose).toBe('fall');
+  expect(fly.pose).toBe('trip');
   expect(fly.y).toBeGreaterThan(0.3);
   expect(pinchHeroAt(PINCH[i].fly + 0.05, 'good', i).pose).toBe('roll');
   expect(pinchHeroAt(PINCH[i].fly + rollDurSec(i) * 1.5, 'good', i).pose).not.toBe('roll'); // 2回目はない
@@ -80,4 +80,18 @@ test('階段は上から転げ落ちて、ぶつかる瞬間に地面', () => {
   const i = idx('stairs');
   expect(pinchHeroAt(-1.0, 'good', i).y).toBeGreaterThan(1);
   expect(pinchHeroAt(0, 'good', i).y).toBeCloseTo(0, 2);
+});
+
+test('倒れかけた勢いのまま受け身に入る（いったん直立に戻らない）', () => {
+  for (const id of ['banana', 'manhole', 'bull']) {
+    const i = idx(id);
+    const enter = pinchHeroAt(PINCH[i].fly + 0.001, 'good', i);
+    expect(enter.pose, id).toBe('roll');
+    expect(enter.t, id).toBeGreaterThan(0.1); // 直立（t=0）からではなく、前に倒れたところから
+    const before = pinchHeroAt(PINCH[i].fly - 0.001, 'good', i);
+    expect(['trip', 'slip'], id).toContain(before.pose); // 直前は前へ倒れかけている（吹っ飛ぶときも前のめり）
+  }
+  // 床を打つ瞬間（t=0.8）は、今までどおり受け身に入ってから slamGap 後
+  const i = idx('banana');
+  expect(pinchHeroAt(rollDurSec(i) * 0.8, 'good', i).t).toBeCloseTo(0.8, 3);
 });

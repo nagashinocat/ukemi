@@ -2,10 +2,16 @@
 // s: ぶつかる瞬間からの秒（ぶつかる前は負）。主人公はぶつかる瞬間に原点（z=0）にいる。
 import { PINCH } from '../pinch.js';
 import { rollDurSec } from './timeline.js';
+import { rollKeys } from './ukemi-roll.js';
 
 export const STAIRS_TOP_Z = -3.2;
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回で前に進む距離（ukemi-roll.js と同じ）
 const SPIN_SEC = 0.18; // 「シュバッ」と回る時間
+// 受け身は、前へ倒れかけた形（体が前に50度ほど傾いたところ）から入る。いったん直立に戻らないように
+const ENTRY_T = 0.12;
+const ENTRY_Z = rollKeys(ENTRY_T).rootPos[2];
+// 受け身の進み具合 u（0〜1）→ 受け身の形の t。入りを飛ばした分を床を打つ（t=0.8）までに詰める
+const rollT = (u) => (u < 0.8 ? ENTRY_T + (u * (0.8 - ENTRY_T)) / 0.8 : u);
 const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
 const P = (i) => PINCH[i];
 
@@ -67,14 +73,15 @@ export function pinchHeroAt(s, outcome, i) {
     // 横に吹っ飛びながら1回転
     const u = s / fly;
     const yaw = target - total * (1 - ease(u * 1.4));
-    return { pose: 'fall', t: s, y: (0.5 + 0.12 * blow) * 4 * u * (1 - u), z: 0, yaw, baseZ: dir * blow * u, worldZ: dir * blow * u, opts: {} };
+    // 前のめりに倒れ込みながら飛ぶ
+    return { pose: 'trip', t: Math.min(1, u * 1.6), y: (0.5 + 0.12 * blow) * 4 * u * (1 - u), z: 0, yaw, baseZ: dir * blow * u, worldZ: dir * blow * u, opts: {} };
   }
   const r = s - fly;
   const yaw = fly > 0 ? target : target - total * (1 - ease(r / SPIN_SEC));
   const dur = rollDurSec(i);
-  if (r < dur) return { pose: 'roll', t: r / dur, y: 0, z: 0, yaw, baseZ: dir * blow, worldZ: dir * (blow + (r / dur) * ROLL_END_Z), opts: {} };
+  if (r < dur) return { pose: 'roll', t: rollT(r / dur), y: 0, z: -ENTRY_Z, yaw, baseZ: dir * blow, worldZ: dir * (blow + (r / dur) * (ROLL_END_Z - ENTRY_Z)), opts: {} };
   const post = r - dur;
-  const z = ROLL_END_Z;
+  const z = ROLL_END_Z - ENTRY_Z;
   const wz = dir * (blow + z);
   if (outcome === 'perfect') return { pose: 'heroPose', t: post, y: 0, z, yaw: target, worldZ: wz, baseZ: dir * blow, opts: { worldYaw: target } };
   return { pose: 'stagger', t: Math.min(1, post / 0.8), y: 0, z, yaw: target, baseZ: dir * blow, worldZ: wz, opts: {} };

@@ -73,7 +73,7 @@ function trip(k) {
       RightUpLeg: [20, 0, 0], LeftUpLeg: [-45, 0, 0], LeftLeg: [50, 0, 0],
       RightArm: [0, 70, 10], LeftArm: [0, -70, -10],
     }, e),
-    rootQuat: q(45 * e, 0, 0),
+    rootQuat: q(52 * e, 0, 0),
   };
 }
 
