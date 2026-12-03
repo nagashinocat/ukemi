@@ -14,7 +14,7 @@ import * as UI from './ui.js';
 import { setMode, modeId, stages } from './mode.js';
 import { pinchHeroAt, pinchObjectAt } from './scene/pinch-timeline.js';
 import { buildPinchStage } from './scene/pinch-stage.js';
-import { rollsFor } from './scene/timeline.js';
+import { preRollSec } from './scene/timeline.js';
 import { pickMimeType, extensionFor, clipRange, shareText, shareTextFail, xIntentUrl } from './share.js';
 import { loadOverlayAssets, drawOverlay } from './overlay.js';
 import * as Audio from './audio.js';
@@ -136,7 +136,7 @@ function visualTime(s, outcome, levelIndex) {
 // 着地のあと、結果の動きを見せてからリプレイへ移るまでの秒
 function holdSec(outcome, levelIndex) {
   if (outcome === 'miss') return isPinch() ? 1.8 : 1.3;
-  const rolls = rollDurSec(levelIndex) * rollsFor(levelIndex);
+  const rolls = preRollSec(levelIndex) + rollDurSec(levelIndex);
   if (outcome === 'perfect') return rolls + 0.36 + 1.1;
   return rolls + 0.9;
 }
@@ -150,6 +150,7 @@ const EVENING_SKY = new THREE.Color(0xf2a86b);
 // 人生のピンチ編：主人公（なぜか回転して向きを変える）と、ぶつかってくるもの
 function renderPinch(s, outcome, levelIndex) {
   const st = pinchHeroAt(s, outcome, levelIndex);
+  hero.base.position.z = st.baseZ ?? 0;
   hero.setYaw(st.yaw);
   hero.setPose(st.pose, st.t, st.y, st.z, st.opts);
   stage.updateObjects(s);
@@ -208,6 +209,7 @@ function renderScene(s, outcome, levelIndex, dt, { snap = false } = {}) {
 }
 
 function renderHero(s, outcome, levelIndex) {
+  hero.base.position.z = 0;
   hero.setYaw(0);
   const st = heroStateAt(s, outcome, levelIndex);
   hero.setPose(st.pose, st.t, st.y, st.z);
@@ -326,7 +328,8 @@ function frame(now) {
 function onStateChange(from, to) {
   const L = game.levelIndex;
   if (to === 'title') {
-    UI.showTitle(false, bests());
+    // 一度タップしたあと（音が使える）なら、モードのボタンを出したまま
+    UI.showTitle(titleShown, bests());
   }
   if (to === 'falling') {
     clearEffects();
@@ -603,7 +606,7 @@ document.getElementById('ui').addEventListener('click', (e) => {
   if (act === 'again') game.start(0);
   if (act === 'mode-fall') startMode('fall', debugLevel);
   if (act === 'mode-pinch') startMode('pinch', debugLevel);
-  if (act === 'title') { resetClip(); game.toTitle(); UI.showTitle(true, bests()); Audio.playBgm('title'); }
+  if (act === 'title') { resetClip(); game.toTitle(); Audio.playBgm('title'); }
 });
 
 // ---- 起動 ----

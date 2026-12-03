@@ -14,7 +14,6 @@ export const pushSign = (i) => (P(i).from === 'front' ? -1 : 1);
 
 // ぶつかる前の向き（合格発表だけ掲示板 = +X のほうを見ている）
 const preYaw = (i) => (P(i).id === 'exam' ? Math.PI / 2 : 0);
-const spins = (i) => (P(i).id === 'slap' ? 3 : 1);
 
 function before(s, i) {
   const id = P(i).id;
@@ -52,7 +51,7 @@ export function pinchHeroAt(s, outcome, i) {
   if (outcome === 'miss') {
     if (P(i).from === 'self') return { pose: 'splat', t: s, y: 0, z: 0, yaw: yaw0, worldZ: 0, opts: {} };
     // 押される向きに吹っ飛んで、べちゃっ
-    const dist = 2.5 + P(i).rolls;
+    const dist = 2.5 + P(i).blow;
     const FLY = 0.45;
     if (s < FLY) {
       const u = s / FLY;
@@ -61,20 +60,24 @@ export function pinchHeroAt(s, outcome, i) {
     return { pose: 'splat', t: s - FLY, y: 0, z: dir * dist, yaw: 0, worldZ: dir * dist, opts: {} };
   }
   const target = dir > 0 ? 0 : Math.PI;
-  const total = 2 * Math.PI * spins(i) + (target - yaw0);
-  const yaw = target - total * (1 - ease(s / SPIN_SEC));
-  const dur = rollDurSec(i);
-  const n = P(i).rolls;
-  if (s < dur * n) {
-    const k = Math.floor(s / dur);
-    const tr = s / dur - k;
-    const z = k * ROLL_END_Z;
-    return { pose: 'roll', t: tr, y: 0, z, yaw, worldZ: dir * (z + tr * ROLL_END_Z), opts: {} };
+  const total = 2 * Math.PI + (target - yaw0); // なぜか1回転して、受け身しやすい向きへ
+  const fly = P(i).fly;
+  const blow = P(i).blow;
+  if (s < fly) {
+    // 横に吹っ飛びながら1回転
+    const u = s / fly;
+    const yaw = target - total * (1 - ease(u * 1.4));
+    return { pose: 'fall', t: s, y: (0.5 + 0.12 * blow) * 4 * u * (1 - u), z: 0, yaw, baseZ: dir * blow * u, worldZ: dir * blow * u, opts: {} };
   }
-  const post = s - dur * n;
-  const z = n * ROLL_END_Z;
-  if (outcome === 'perfect') return { pose: 'heroPose', t: post, y: 0, z, yaw: target, worldZ: dir * z, opts: { worldYaw: target } };
-  return { pose: 'stagger', t: Math.min(1, post / 0.8), y: 0, z, yaw: target, worldZ: dir * z, opts: {} };
+  const r = s - fly;
+  const yaw = fly > 0 ? target : target - total * (1 - ease(r / SPIN_SEC));
+  const dur = rollDurSec(i);
+  if (r < dur) return { pose: 'roll', t: r / dur, y: 0, z: 0, yaw, baseZ: dir * blow, worldZ: dir * (blow + (r / dur) * ROLL_END_Z), opts: {} };
+  const post = r - dur;
+  const z = ROLL_END_Z;
+  const wz = dir * (blow + z);
+  if (outcome === 'perfect') return { pose: 'heroPose', t: post, y: 0, z, yaw: target, worldZ: wz, baseZ: dir * blow, opts: { worldYaw: target } };
+  return { pose: 'stagger', t: Math.min(1, post / 0.8), y: 0, z, yaw: target, baseZ: dir * blow, worldZ: wz, opts: {} };
 }
 
 // ぶつかってくるものの「当たる面（先頭）」の位置（世界の座標）。self の段階はその場に置いてあるだけ

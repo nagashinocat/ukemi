@@ -16,20 +16,21 @@ test('人生のピンチ編は15段階、最後は彼女のビンタ', () => {
   ]);
 });
 
-test('ピンチが来るまでの時間は少しずつ長く、転がる回数は大きいものほど多い', () => {
-  for (let i = 1; i < PINCH.length; i++) {
-    expect(PINCH[i].fallSec).toBeGreaterThan(PINCH[i - 1].fallSec);
-    expect(PINCH[i].rolls).toBeGreaterThanOrEqual(PINCH[i - 1].rolls);
+test('ピンチが来るまでの時間は少しずつ長く、ぶつかられたら吹っ飛ぶ（自分で転ぶときは飛ばない）', () => {
+  for (let i = 1; i < PINCH.length; i++) expect(PINCH[i].fallSec).toBeGreaterThan(PINCH[i - 1].fallSec);
+  for (const p of PINCH) {
+    expect(['self', 'front', 'back', 'above']).toContain(p.from);
+    expect('rolls' in p).toBe(false); // 受け身はいつも1回
+    if (p.from === 'self') { expect(p.blow, p.id).toBe(0); expect(p.fly, p.id).toBe(0); }
+    else { expect(p.blow, p.id).toBeGreaterThan(0); expect(p.fly, p.id).toBeGreaterThan(0); }
   }
-  expect(PINCH.at(-1).rolls).toBeGreaterThan(PINCH.at(-2).rolls);
-  for (const p of PINCH) expect(['self', 'front', 'back', 'above']).toContain(p.from);
 });
 
 test('決めぜりふ', () => {
   const by = Object.fromEntries(PINCH.map((p) => [p.id, p]));
-  expect(by.truck.successLine).toContain('異世界');
+  expect(by.truck.successLine).toBeUndefined();
   expect(by.exam.beforeLine).toContain('落ちた');
-  expect(by.exam.successLine).toContain('落ちても受け身で無傷');
+  expect(by.exam.successLine).toBeUndefined();
   expect(by.slap.beforeLine).toContain('記念日');
 });
 

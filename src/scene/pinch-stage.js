@@ -29,6 +29,111 @@ function person(shirt, { h = 1.7, pants = 0x2b3445 } = {}) {
   return g;
 }
 
+// バナナの皮：真ん中のふくらみと軸、まわりに広がって先が少し反った皮が4枚
+function bananaPeel() {
+  const g = new THREE.Group();
+  const skin = canvasTex(256, 64, (c, w, h) => {
+    const gr = c.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, '#d9c23a'); gr.addColorStop(0.15, '#f6d72e'); gr.addColorStop(0.82, '#f3cf2a'); gr.addColorStop(0.93, '#8a6420'); gr.addColorStop(1, '#3b2a12');
+    c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(110,75,25,0.75)';
+    for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(30 + rnd() * 180, 8 + rnd() * 48, 1.5 + rnd() * 2.5, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = 'rgba(160,130,30,0.35)'; c.fillRect(0, h / 2 - 1, w * 0.9, 2); // すじ
+  });
+  const inside = canvasTex(64, 16, (c, w, h) => { c.fillStyle = '#f4ecc8'; c.fillRect(0, 0, w, h); });
+  const top = new THREE.MeshLambertMaterial({ map: skin, side: THREE.FrontSide });
+  const back = new THREE.MeshLambertMaterial({ map: inside, side: THREE.BackSide });
+  const flap = (L, W, curl, ang) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -W * 0.55);
+    sh.quadraticCurveTo(L * 0.45, -W * 1.15, L, 0);
+    sh.quadraticCurveTo(L * 0.45, W * 1.15, 0, W * 0.55);
+    sh.lineTo(0, -W * 0.55);
+    const geo = new THREE.ShapeGeometry(sh, 16);
+    const pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let k = 0; k < pos.count; k++) {
+      const x = pos.getX(k), y = pos.getY(k);
+      const r = x / L;
+      uv.setXY(k, r, (y / W + 1) / 2);
+      // 先へ行くほど反り上がり、幅方向は少し丸く（皮のカーブ）
+      pos.setZ(k, curl * L * r * r + 0.25 * W * (1 - Math.min(1, (y / W) ** 2)) * (1 - r * 0.5));
+    }
+    geo.computeVertexNormals();
+    const piv = new THREE.Group();
+    const a = new THREE.Mesh(geo, top), b = new THREE.Mesh(geo, back);
+    for (const m of [a, b]) { m.rotation.x = -Math.PI / 2; m.position.set(0.02, 0.012, 0); piv.add(m); }
+    piv.rotation.y = ang;
+    return piv;
+  };
+  g.add(flap(0.2, 0.05, 0.35, 0.3), flap(0.18, 0.048, 0.55, 1.9), flap(0.21, 0.052, 0.25, 3.4), flap(0.17, 0.046, 0.6, 4.9));
+  // 真ん中（実を食べたあとの根元）と、軸
+  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 10), lam(0xe9c62c));
+  hump.scale.set(1, 0.7, 1); hump.position.y = 0.025; g.add(hump);
+  const stem = cyl(0.012, 0.016, 0.07, 0x7a8a2a, 8);
+  stem.rotation.z = Math.PI / 2 - 0.5; stem.position.set(-0.04, 0.05, 0); g.add(stem);
+  const tip = cyl(0.014, 0.012, 0.012, 0x3b2a12, 8);
+  tip.rotation.z = Math.PI / 2 - 0.5; tip.position.set(-0.072, 0.068, 0); g.add(tip);
+  g.scale.setScalar(1.7); // 横から見ても分かる大きさに（少しだけ大きめ）
+  return g;
+}
+
+// 満員電車の乗客（平たい板の絵。いつもこちらを向く）
+const RIDERS = [
+  { suit: '#25304a', shirt: '#ffffff', tie: '#a3242a', pants: '#25304a', hair: '#1d1712', style: 'short' },
+  { suit: '#1a1a1e', shirt: '#1a1a1e', pants: '#1a1a1e', hair: '#141010', style: 'gakuran' },
+  { suit: '#c46b7a', shirt: '#f2e7da', pants: '#384058', hair: '#3a2416', style: 'long', skirt: true },
+  { suit: '#4c5a3a', shirt: '#e8e0cc', pants: '#2b2b2b', hair: '#6a6a6a', style: 'bald' },
+  { suit: '#3a6aa8', shirt: '#3a6aa8', pants: '#2d3a55', hair: '#2a1d14', style: 'hood' },
+  { suit: '#4a4a52', shirt: '#ffffff', tie: '#2a4a8a', pants: '#4a4a52', hair: '#2b2118', style: 'short', glasses: true },
+  { suit: '#e0d6c4', shirt: '#e0d6c4', pants: '#5a4a3a', hair: '#5b3a22', style: 'bob', skirt: true },
+];
+const riderTex = RIDERS.map((r) => canvasTex(128, 384, (c, w, h) => {
+  const cx = w / 2;
+  c.lineJoin = 'round'; c.strokeStyle = '#1b1b1b'; c.lineWidth = 3;
+  const shape = (f) => { c.beginPath(); f(); c.fill(); c.stroke(); };
+  // 脚
+  c.fillStyle = r.pants;
+  if (r.skirt) {
+    c.fillStyle = '#e8c4a8'; shape(() => { c.rect(cx - 22, 250, 16, 120); c.rect(cx + 6, 250, 16, 120); });
+    c.fillStyle = r.pants; shape(() => { c.moveTo(cx - 34, 200); c.lineTo(cx + 34, 200); c.lineTo(cx + 42, 268); c.lineTo(cx - 42, 268); c.closePath(); });
+  } else shape(() => { c.moveTo(cx - 30, 205); c.lineTo(cx + 30, 205); c.lineTo(cx + 28, 372); c.lineTo(cx + 3, 372); c.lineTo(cx, 250); c.lineTo(cx - 3, 372); c.lineTo(cx - 28, 372); c.closePath(); });
+  c.fillStyle = '#222'; shape(() => { c.rect(cx - 32, 368, 28, 12); c.rect(cx + 4, 368, 28, 12); });
+  // 腕と胴
+  c.fillStyle = r.suit;
+  shape(() => { c.moveTo(cx - 40, 100); c.lineTo(cx - 54, 215); c.lineTo(cx - 40, 218); c.lineTo(cx - 30, 120); c.closePath(); });
+  shape(() => { c.moveTo(cx + 40, 100); c.lineTo(cx + 54, 215); c.lineTo(cx + 40, 218); c.lineTo(cx + 30, 120); c.closePath(); });
+  shape(() => { c.moveTo(cx - 40, 98); c.quadraticCurveTo(cx, 86, cx + 40, 98); c.lineTo(cx + 34, 212); c.lineTo(cx - 34, 212); c.closePath(); });
+  c.fillStyle = '#e8c4a8'; shape(() => { c.arc(cx - 47, 222, 8, 0, Math.PI * 2); }); shape(() => { c.arc(cx + 47, 222, 8, 0, Math.PI * 2); });
+  if (r.tie) {
+    c.fillStyle = r.shirt; shape(() => { c.moveTo(cx - 14, 92); c.lineTo(cx + 14, 92); c.lineTo(cx, 150); c.closePath(); });
+    c.fillStyle = r.tie; shape(() => { c.moveTo(cx - 5, 96); c.lineTo(cx + 5, 96); c.lineTo(cx + 7, 150); c.lineTo(cx, 160); c.lineTo(cx - 7, 150); c.closePath(); });
+  }
+  if (r.style === 'gakuran') { c.fillStyle = '#d8b040'; for (let y = 110; y < 205; y += 22) { c.beginPath(); c.arc(cx, y, 3.5, 0, Math.PI * 2); c.fill(); } }
+  // 首と顔
+  c.fillStyle = '#e8c4a8'; shape(() => { c.rect(cx - 9, 72, 18, 20); });
+  shape(() => { c.ellipse(cx, 50, 25, 30, 0, 0, Math.PI * 2); });
+  // 髪
+  c.fillStyle = r.hair;
+  if (r.style === 'long') shape(() => { c.moveTo(cx - 27, 50); c.quadraticCurveTo(cx - 30, 10, cx, 14); c.quadraticCurveTo(cx + 30, 10, cx + 27, 50); c.lineTo(cx + 30, 120); c.lineTo(cx + 18, 120); c.lineTo(cx + 18, 42); c.quadraticCurveTo(cx, 28, cx - 18, 42); c.lineTo(cx - 18, 120); c.lineTo(cx - 30, 120); c.closePath(); });
+  else if (r.style === 'bob') shape(() => { c.moveTo(cx - 28, 72); c.quadraticCurveTo(cx - 32, 12, cx, 15); c.quadraticCurveTo(cx + 32, 12, cx + 28, 72); c.lineTo(cx + 18, 72); c.lineTo(cx + 18, 40); c.lineTo(cx - 18, 40); c.lineTo(cx - 18, 72); c.closePath(); });
+  else if (r.style === 'hood') { c.fillStyle = r.suit; shape(() => { c.moveTo(cx - 32, 95); c.quadraticCurveTo(cx - 36, 8, cx, 10); c.quadraticCurveTo(cx + 36, 8, cx + 32, 95); c.lineTo(cx + 22, 92); c.quadraticCurveTo(cx + 26, 28, cx, 26); c.quadraticCurveTo(cx - 26, 28, cx - 22, 92); c.closePath(); }); }
+  else if (r.style !== 'bald') shape(() => { c.moveTo(cx - 26, 46); c.quadraticCurveTo(cx - 28, 14, cx, 17); c.quadraticCurveTo(cx + 28, 14, cx + 26, 46); c.quadraticCurveTo(cx, 30, cx - 26, 46); c.closePath(); });
+  else { shape(() => { c.rect(cx - 27, 40, 6, 20); c.rect(cx + 21, 40, 6, 20); }); }
+  // 目と口（ぎゅうぎゅうで困り顔）
+  c.fillStyle = '#1b1b1b';
+  c.beginPath(); c.arc(cx - 9, 50, 2.6, 0, Math.PI * 2); c.arc(cx + 9, 50, 2.6, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.moveTo(cx - 15, 40); c.lineTo(cx - 5, 43); c.moveTo(cx + 15, 40); c.lineTo(cx + 5, 43); c.stroke();
+  c.beginPath(); c.moveTo(cx - 6, 66); c.quadraticCurveTo(cx, 62, cx + 6, 66); c.stroke();
+  if (r.glasses) { c.beginPath(); c.arc(cx - 9, 50, 7, 0, Math.PI * 2); c.moveTo(cx + 16, 50); c.arc(cx + 9, 50, 7, 0, Math.PI * 2); c.stroke(); }
+}));
+function rider(k, h = 1.72) {
+  const m = new THREE.SpriteMaterial({ map: riderTex[k % riderTex.length], fog: true });
+  const sp = new THREE.Sprite(m);
+  sp.center.set(0.5, 0); // 足元を中心に（傾けるときも足元で）
+  sp.scale.set(h / 3, h, 1);
+  return sp;
+}
+
 // Meshy のモデル（彼女・力士・牛）を読み込んで、大きさをそろえる
 async function actor(url, height, { prefix, onlyBones = false } = {}) {
   const gltf = await loadGltf(url);
@@ -50,13 +155,8 @@ async function actor(url, height, { prefix, onlyBones = false } = {}) {
 const STAGES = {
   banana: (g) => {
     ground(g); city(g);
-    const peel = new THREE.Group();
-    for (let i = 0; i < 4; i++) {
-      const p = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.16, 4, 8), lam(0xf2d33c));
-      p.rotation.z = Math.PI / 2; p.rotation.y = (i * Math.PI) / 2; p.position.set(Math.cos((i * Math.PI) / 2) * 0.08, 0.03, Math.sin((i * Math.PI) / 2) * 0.08);
-      peel.add(p);
-    }
-    peel.position.set(0, 0, 0.15);
+    const peel = bananaPeel();
+    peel.position.set(0, 0, 0.15); peel.rotation.y = 0.6;
     g.add(peel);
     return {};
   },
@@ -101,18 +201,25 @@ const STAGES = {
       const strap = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.015, 6, 16), lam(0xffffff));
       strap.position.set(0.1, 1.95, z); strap.rotation.y = Math.PI / 2; g.add(strap);
     }
+    // 乗客は平たい板の絵。押してくる人たち（動く）と、まわりで立っている人たち（動かない）
     const crowd = new THREE.Group();
-    const cols = [0x3a5ba0, 0x7a3b3b, 0x555555, 0x2f6b4a, 0x8a6d3b, 0x333a55];
+    const pushers = [];
     for (let i = 0; i < 9; i++) {
-      const p = person(cols[i % cols.length]);
-      p.position.set((i % 3) * 0.55 - 0.4, 0, -Math.floor(i / 3) * 0.6);
-      crowd.add(p);
+      const p = rider(i, 1.62 + (i % 4) * 0.06);
+      p.position.set((i % 3) * 0.5 - 0.45, 0, -Math.floor(i / 3) * 0.45 - (i % 2) * 0.12);
+      crowd.add(p); pushers.push(p);
     }
     g.add(crowd);
+    for (let z = -12, k = 3; z <= 12; z += 0.42, k++) {
+      if (z > -2.5 && z < 3) continue; // 主人公のまわりは空ける
+      const p = rider(k, 1.6 + (k % 3) * 0.08);
+      p.position.set(0.9 + (k % 2) * 0.45, 0, z); g.add(p);
+    }
     return {
       update(s, o) {
         crowd.position.z = o.z;
-        crowd.rotation.x = s > -0.5 && s < 0.4 ? 0.25 : 0; // 押されて前のめり
+        const lean = s > -0.5 && s < 0.4 ? -0.28 : 0; // 押されて前のめり（画面の右 = +Z へ）
+        for (const p of pushers) p.material.rotation = lean;
       },
     };
   },
@@ -175,12 +282,12 @@ const STAGES = {
     wall.position.set(0, 1, 0); wall.rotation.y = -Math.PI / 2; g.add(wall);
     const slot = new THREE.Group(); g.add(slot);
     let bull = null;
-    actor('./models/bull.glb.js', 1.5, { prefix: /^/, onlyBones: true }).then((a) => { bull = a; a.holder.rotation.y = Math.PI; slot.add(a.holder); ctx.ready(); });
+    actor('./models/bull.glb.js', 1.5, { prefix: /^/, onlyBones: true }).then((a) => { bull = a; slot.rotation.y = Math.PI; slot.add(a.holder); /* 主人公（-Z）のほうを向く */ ctx.ready(); });
     return {
       async: true,
       update(s, o) {
         if (!bull) return;
-        slot.position.set(o.x, 0, o.z + 1.4);
+        slot.position.set(o.x, 0, o.z + 1.0);
         const w = Math.sin(s * 22);
         if (bull.rig) applyPose(bull.rig, { bones: {
           'frontUpr.L': [35 * w, 0, 0], 'frontUpr.R': [-35 * w, 0, 0],
@@ -200,7 +307,7 @@ const STAGES = {
     const roof = new THREE.Mesh(new THREE.ConeGeometry(8, 3, 4), lam(0x3b2a20)); roof.position.set(0, 9, 2); roof.rotation.y = Math.PI / 4; g.add(roof);
     const slot = new THREE.Group(); g.add(slot);
     let sumo = null;
-    actor('./models/sumo.glb.js', 1.88, { prefix: /^mixamorig:?/ }).then((a) => { sumo = a; a.holder.rotation.y = Math.PI; slot.add(a.holder); ctx.ready(); });
+    actor('./models/sumo.glb.js', 1.88, { prefix: /^mixamorig:?/ }).then((a) => { sumo = a; slot.rotation.y = Math.PI; slot.add(a.holder); /* holder の向きはポーズで上書きされるので、外側で回す */ ctx.ready(); });
     return {
       async: true,
       update(s, o) {
@@ -296,7 +403,7 @@ const STAGES = {
     const lamp = cyl(0.06, 0.06, 4, 0x333333); lamp.position.set(2.5, 2, -1.5); g.add(lamp);
     const slot = new THREE.Group(); g.add(slot);
     let woman = null;
-    actor('./models/woman.glb.js', 1.6, { prefix: /^mixamorig:?/ }).then((a) => { woman = a; a.holder.rotation.y = Math.PI; slot.add(a.holder); ctx.ready(); });
+    actor('./models/woman.glb.js', 1.6, { prefix: /^mixamorig:?/ }).then((a) => { woman = a; slot.rotation.y = Math.PI; slot.add(a.holder); ctx.ready(); });
     return {
       async: true,
       update(s, o) {

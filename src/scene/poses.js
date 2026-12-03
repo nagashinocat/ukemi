@@ -51,16 +51,16 @@ function walk(t) {
   };
 }
 
-// すべって後ろへ倒れかける（k: 0〜1）
+// すべって前へつんのめる（足が後ろへ流れて、上半身が前へ。k: 0〜1）
 function slip(k) {
   const e = smooth(Math.min(1, Math.max(0, k)));
   return {
     bones: lerpBones(walk(0).bones, {
-      Spine: [-15, 0, 0], Neck: [20, 0, 0],
-      RightUpLeg: [-75, 0, 0], LeftUpLeg: [-40, 0, 0], RightLeg: [10, 0, 0], LeftLeg: [30, 0, 0],
-      RightArm: [0, 20, -40], LeftArm: [0, -20, 40],
+      Spine: [30, 0, 0], Spine1: [10, 0, 0], Neck: [-20, 0, 0],
+      RightUpLeg: [35, 0, 0], RightLeg: [40, 0, 0], LeftUpLeg: [10, 0, 0], LeftLeg: [20, 0, 0],
+      RightArm: [0, 75, 25], LeftArm: [0, -75, -25],
     }, e),
-    rootQuat: q(-50 * e, 0, 0),
+    rootQuat: q(55 * e, 0, 0),
   };
 }
 

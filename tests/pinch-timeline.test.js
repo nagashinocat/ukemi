@@ -15,37 +15,42 @@ test('押される向き：前から来たら後ろ（-Z）へ、それ以外は
   expect(pushSign(idx('meteor'))).toBe(1);
 });
 
-test('ぶつかる前は受け身に入っていない、ぶつかった瞬間から前回り受け身', () => {
+const after = (i) => PINCH[i].fly + rollDurSec(i); // 吹っ飛んで、受け身1回が終わる時刻
+
+test('ぶつかる前は受け身に入っていない、ぶつかったら横に吹っ飛んでから前回り受け身1回', () => {
   const i = idx('bull');
   expect(pinchHeroAt(-0.5, 'good', i).pose).not.toBe('roll');
-  const r = pinchHeroAt(0.05, 'good', i);
-  expect(r.pose).toBe('roll');
+  const fly = pinchHeroAt(PINCH[i].fly / 2, 'good', i);
+  expect(fly.pose).toBe('fall');
+  expect(fly.y).toBeGreaterThan(0.3);
+  expect(pinchHeroAt(PINCH[i].fly + 0.05, 'good', i).pose).toBe('roll');
+  expect(pinchHeroAt(PINCH[i].fly + rollDurSec(i) * 1.5, 'good', i).pose).not.toBe('roll'); // 2回目はない
 });
 
-test('なぜか回転して、押される向きを向く（前から来たら半回転以上して後ろ向き）', () => {
-  const i = idx('bull');
-  const before = pinchHeroAt(-0.3, 'good', i).yaw;
-  const after = pinchHeroAt(rollDurSec(i) * 0.5, 'good', i).yaw;
-  expect(before).toBeCloseTo(0);
-  expect(Math.cos(after)).toBeCloseTo(-1, 3); // 後ろ（-Z）向き
-  // 途中では1回転以上まわっている
-  const spun = pinchHeroAt(0.001, 'good', i).yaw - after;
-  expect(Math.abs(spun)).toBeGreaterThan(Math.PI);
+test('自分で転ぶときは、その場ですぐ受け身', () => {
+  const i = idx('banana');
+  expect(pinchHeroAt(0.05, 'good', i).pose).toBe('roll');
 });
 
-test('大きいものほど何回も転がり、遠くまで行く', () => {
-  const far = (id) => {
+test('回転は1回だけ。吹っ飛んでいるあいだに回って、押される向きを向く', () => {
+  for (const id of ['bull', 'slap']) {
     const i = idx(id);
-    const p = pinchHeroAt(rollDurSec(i) * PINCH[i].rolls + 0.1, 'good', i);
-    return Math.abs(p.worldZ);
-  };
-  expect(far('slap')).toBeGreaterThan(far('robot'));
-  expect(far('robot')).toBeGreaterThan(far('banana'));
-  // 転がっている最中は roll、転がり終わったら立つ
+    const start = pinchHeroAt(0.001, 'good', i).yaw;
+    const landed = pinchHeroAt(PINCH[i].fly + 0.01, 'good', i).yaw;
+    expect(Math.cos(landed), id).toBeCloseTo(-1, 3); // 後ろ（-Z）向き
+    const spun = Math.abs(start - landed);
+    expect(spun, id).toBeGreaterThan(Math.PI);
+    expect(spun, id).toBeLessThan(2 * Math.PI + Math.PI + 0.01); // 1回転＋向きを変える分まで
+  }
+});
+
+test('大きいものほど遠くへ吹っ飛ぶ。受け身のあとは立つ', () => {
+  const far = (id) => Math.abs(pinchHeroAt(after(idx(id)) + 0.1, 'good', idx(id)).worldZ);
+  expect(far('robot')).toBeGreaterThan(far('bike'));
+  expect(far('bike')).toBeGreaterThan(far('banana'));
   const i = idx('robot');
-  expect(pinchHeroAt(rollDurSec(i) * 3.5, 'good', i).pose).toBe('roll');
-  expect(pinchHeroAt(rollDurSec(i) * PINCH[i].rolls + 0.2, 'good', i).pose).toBe('stagger');
-  expect(pinchHeroAt(rollDurSec(i) * PINCH[i].rolls + 0.2, 'perfect', i).pose).toBe('heroPose');
+  expect(pinchHeroAt(after(i) + 0.2, 'good', i).pose).toBe('stagger');
+  expect(pinchHeroAt(after(i) + 0.2, 'perfect', i).pose).toBe('heroPose');
 });
 
 test('外すと押される向きに吹っ飛んで、べちゃっ', () => {

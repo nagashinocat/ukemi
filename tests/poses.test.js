@@ -26,9 +26,9 @@ test('歩く・すべる・つまずくのポーズがある', () => {
     const p = POSES[n](0.5);
     expect(p.bones).toBeTruthy();
   }
-  // すべると後ろへ、つまずくと前へ倒れる
-  const back = new THREE.Vector3(0, 1, 0).applyQuaternion(POSES.slip(1).rootQuat);
+  // すべっても、つまずいても前へ倒れる（そのまま前回り受け身へ）
+  const slip = new THREE.Vector3(0, 1, 0).applyQuaternion(POSES.slip(1).rootQuat);
   const fwd = new THREE.Vector3(0, 1, 0).applyQuaternion(POSES.trip(1).rootQuat);
-  expect(back.z).toBeLessThan(-0.3);
+  expect(slip.z).toBeGreaterThan(0.3);
   expect(fwd.z).toBeGreaterThan(0.3);
 });

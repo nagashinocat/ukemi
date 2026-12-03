@@ -1,5 +1,5 @@
 import { stages, modeId } from './mode.js';
-import { rollDurSec, rollsFor } from './scene/timeline.js';
+import { rollDurSec, preRollSec } from './scene/timeline.js';
 
 // 録画の形式：X に載せやすい mp4 を優先
 const MIME_CANDIDATES = [
@@ -18,7 +18,7 @@ export const extensionFor = (mime) => (mime.startsWith('video/mp4') ? 'mp4' : 'w
 
 // 動画にする範囲（着地からの秒）：落ち始めの少し前 → 受け身で立ち上がって決めるまで
 export function clipRange(levelIndex) {
-  return { startSec: -stages()[levelIndex].fallSec - 0.3, endSec: rollDurSec(levelIndex) * rollsFor(levelIndex) + 1.4 };
+  return { startSec: -stages()[levelIndex].fallSec - 0.3, endSec: preRollSec(levelIndex) + rollDurSec(levelIndex) + 1.4 };
 }
 
 export function shareText(levelIndex, cleared) {
