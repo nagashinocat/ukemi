@@ -1,0 +1,111 @@
+// 人生のピンチ編：ある瞬間の主人公と「ぶつかってくるもの」の位置・ポーズ（プレイ・リプレイ・動画で共通）
+// s: ぶつかる瞬間からの秒（ぶつかる前は負）。主人公はぶつかる瞬間に原点（z=0）にいる。
+import { PINCH } from '../pinch.js';
+import { rollDurSec } from './timeline.js';
+
+const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回で前に進む距離（ukemi-roll.js と同じ）
+const SPIN_SEC = 0.18; // 「シュバッ」と回る時間
+const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+const P = (i) => PINCH[i];
+
+// 押されて転がる向き：前（+Z）から来たら -Z、それ以外は +Z
+export const pushSign = (i) => (P(i).from === 'front' ? -1 : 1);
+
+// ぶつかる前の向き（合格発表だけ掲示板 = +X のほうを見ている）
+const preYaw = (i) => (P(i).id === 'exam' ? Math.PI / 2 : 0);
+const spins = (i) => (P(i).id === 'slap' ? 3 : 1);
+
+function before(s, i) {
+  const id = P(i).id;
+  if (id === 'stairs') {
+    // 階段の上を歩いて、踏み外して転げ落ちる
+    if (s < -0.6) return { pose: 'walk', t: s, y: 3, z: -0.72 + (s + 0.6) * 1.2 };
+    const u = (s + 0.6) / 0.6;
+    return { pose: 'fall', t: s, y: 3 * (1 - u * u), z: -0.72 * (1 - u) };
+  }
+  if (id === 'banana' || id === 'ice') {
+    if (s > -0.3) return { pose: 'slip', t: 1 + s / 0.3, y: 0, z: s * 1.2 };
+    return { pose: 'walk', t: s, y: 0, z: s * 1.2 };
+  }
+  if (id === 'manhole') {
+    if (s > -0.3) return { pose: 'trip', t: 1 + s / 0.3, y: 0, z: s * 1.2 };
+    return { pose: 'walk', t: s, y: 0, z: s * 1.2 };
+  }
+  if (id === 'exam') {
+    // 番号を探して…落ちた…と崩れ落ちる
+    if (s > -0.5) return { pose: 'trip', t: 1 + s / 0.5, y: 0, z: 0 };
+    return { pose: 'stand', t: 0, y: 0, z: 0 };
+  }
+  if (P(i).from === 'back') return { pose: 'walk', t: s, y: 0, z: s * 1.0 }; // 後ろから来るのに気づいていない
+  return { pose: 'stand', t: 0, y: 0, z: 0 };
+}
+
+export function pinchHeroAt(s, outcome, i) {
+  const dir = pushSign(i);
+  const yaw0 = preYaw(i);
+  if (s < 0) {
+    const b = before(s, i);
+    return { ...b, yaw: yaw0, worldZ: b.z, opts: {} };
+  }
+  if (outcome === 'miss') {
+    if (P(i).from === 'self') return { pose: 'splat', t: s, y: 0, z: 0, yaw: yaw0, worldZ: 0, opts: {} };
+    // 押される向きに吹っ飛んで、べちゃっ
+    const dist = 2.5 + P(i).rolls;
+    const FLY = 0.45;
+    if (s < FLY) {
+      const u = s / FLY;
+      return { pose: 'fall', t: s, y: 1.6 * 4 * u * (1 - u), z: dir * dist * u, yaw: 0, worldZ: dir * dist * u, opts: {} };
+    }
+    return { pose: 'splat', t: s - FLY, y: 0, z: dir * dist, yaw: 0, worldZ: dir * dist, opts: {} };
+  }
+  const target = dir > 0 ? 0 : Math.PI;
+  const total = 2 * Math.PI * spins(i) + (target - yaw0);
+  const yaw = target - total * (1 - ease(s / SPIN_SEC));
+  const dur = rollDurSec(i);
+  const n = P(i).rolls;
+  if (s < dur * n) {
+    const k = Math.floor(s / dur);
+    const tr = s / dur - k;
+    const z = k * ROLL_END_Z;
+    return { pose: 'roll', t: tr, y: 0, z, yaw, worldZ: dir * (z + tr * ROLL_END_Z), opts: {} };
+  }
+  const post = s - dur * n;
+  const z = n * ROLL_END_Z;
+  if (outcome === 'perfect') return { pose: 'heroPose', t: post, y: 0, z, yaw: target, worldZ: dir * z, opts: { worldYaw: target } };
+  return { pose: 'stagger', t: Math.min(1, post / 0.8), y: 0, z, yaw: target, worldZ: dir * z, opts: {} };
+}
+
+// ぶつかってくるものの「当たる面（先頭）」の位置（世界の座標）。self の段階はその場に置いてあるだけ
+// 形を作る側は、この位置に先頭が来るように置く
+export function pinchObjectAt(s, i) {
+  const id = P(i).id;
+  const a = -s; // ぶつかるまでの残り秒（ぶつかったあとは負）
+  switch (id) {
+    case 'ball': {
+      if (s < -0.5) return { x: 0, y: 0.2, z: 25 };
+      if (s < 0) return { x: 0, y: 1.4, z: 0.5 + 24.5 * (a / 0.5) };
+      return { x: 0, y: Math.max(0.2, 1.4 + 3 * s - 5 * s * s), z: 0.5 + 6 * s };
+    }
+    case 'bike': return s < 0 ? { x: 0, y: 0, z: 0.6 + 7 * a } : { x: 0, y: 0, z: 0.6 - 1.5 * (1 - Math.exp(-3 * s)) };
+    case 'bull': return s < 0 ? { x: 0, y: 0, z: 0.5 + 12 * a } : { x: 0, y: 0, z: 0.5 - 1.2 * (1 - Math.exp(-4 * s)) };
+    case 'sumo': return s < 0 ? { x: 0, y: 0, z: Math.min(10, 0.6 + 6 * a), charging: 0.6 + 6 * a < 10 } : { x: 0, y: 0, z: 0.6 - 0.6 * (1 - Math.exp(-4 * s)) };
+    case 'truck': return s < 0 ? { x: 0, y: 0, z: -0.5 - 20 * a } : { x: 0, y: 0, z: -0.5 + 2.5 * (1 - Math.exp(-3 * s)) };
+    case 'trolley': return s < 0 ? { x: 0, y: 0, z: -0.6 - 15 * a } : { x: 0, y: 0, z: -0.6 + 2 * (1 - Math.exp(-4 * s)) };
+    case 'train': return s < 0 ? { x: 0, y: 0, z: a > 0.5 ? -4.6 : -0.6 - 8 * a } : { x: 0, y: 0, z: -0.6 + 1.2 * (1 - Math.exp(-4 * s)) };
+    case 'meteor': return s <= 0 ? { x: 0, y: 1 + 60 * a, z: 0.5 + 20 * a } : { x: 0, y: -1.5, z: 0.5, gone: true };
+    case 'robot': {
+      // 巨大ロボの拳（本体は奥に立っている）
+      if (s < -0.6) return { x: 0, y: 6, z: 16 };
+      if (s < 0) return { x: 0, y: 1.2 + 4.8 * (a / 0.6), z: 0.9 + 15.1 * (a / 0.6) };
+      return { x: 0, y: 1.2, z: 0.9 - 0.8 * (1 - Math.exp(-5 * s)) };
+    }
+    case 'slap': {
+      // 彼女が歩いてきて、止まって、ビンタ
+      const f = P(i).fallSec;
+      const walkEnd = -1.2;
+      if (s < walkEnd) { const u = (s + f) / (f + walkEnd); return { x: 0, y: 0, z: 4 - 3.25 * u, walking: true }; }
+      return { x: 0, y: 0, z: 0.75, slap: Math.min(1, Math.max(0, (s + 0.25) / 0.25)) };
+    }
+    default: return { x: 0, y: 0, z: 0, fixed: true };
+  }
+}
