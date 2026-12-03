@@ -2,7 +2,6 @@ import './fonts.css'; // ロゴに合わせた見出しの書体（使う文字�
 import * as THREE from 'three';
 import { createGame } from './game.js';
 import { LEVELS } from './levels.js';
-import { slamGapMs } from './judge.js';
 import { loadBest, saveBest } from './record.js';
 import { replayPlan, cutAt } from './replay.js';
 import { loadHero } from './scene/hero.js';
@@ -14,7 +13,7 @@ import * as UI from './ui.js';
 import { setMode, modeId, stages } from './mode.js';
 import { pinchHeroAt, pinchObjectAt } from './scene/pinch-timeline.js';
 import { buildPinchStage } from './scene/pinch-stage.js';
-import { preRollSec } from './scene/timeline.js';
+import { preRollSec, slamSec } from './scene/timeline.js';
 import { pickMimeType, extensionFor, clipRange, shareText, shareTextFail, xIntentUrl } from './share.js';
 import { loadOverlayAssets, drawOverlay } from './overlay.js';
 import * as Audio from './audio.js';
@@ -127,7 +126,7 @@ function ensureStage(levelIndex) {
 // 完璧のときは、床を打ったあと少しスローに見せる
 function visualTime(s, outcome, levelIndex) {
   if (outcome !== 'perfect') return s;
-  const slam = slamGapMs(levelIndex) / 1000;
+  const slam = slamSec(levelIndex);
   if (s <= slam) return s;
   const d = s - slam;
   return slam + (d < 0.6 ? d * 0.4 : 0.24 + (d - 0.6));
@@ -291,7 +290,7 @@ function frame(now) {
         prevReplayScene = -Infinity;
       }
       // リプレイの中でも、着地と床を打つ瞬間の演出を出し直す
-      const slam = slamGapMs(L) / 1000;
+      const slam = slamSec(L);
       if (game.lastJudge === 'perfect' && prevReplayScene < slam && c.sceneTimeSec >= slam) {
         shockwave(hero.leftHand(tmp)); shake(camera, 0.15); Audio.playSfx('slam');
       }
@@ -505,7 +504,7 @@ async function makeClip() {
     const stopped = new Promise((r) => { mr.onstop = r; });
 
     const { startSec, endSec } = clipRange(L);
-    const slam = slamGapMs(L) / 1000;
+    const slam = slamSec(L);
     renderScene(startSec, judge, L, 0, { snap: true });
     Audio.stopBgm();
     Audio.playBgm('fall', { rate: 1 + 0.15 * (L / LAST) });
@@ -646,9 +645,12 @@ if (new URLSearchParams(location.search).has('film')) {
   const wait = setInterval(() => {
     if (!hero) return;
     clearInterval(wait);
-    import('./film.js').then((m) => m.setupFilm({
-      renderer, scene, camera, hero, ensureStage, getStage: () => stage, renderHero, visualTime,
+    const api = {
+      renderer, scene, camera, hero, ensureStage, getStage: () => stage, renderHero, renderScene, visualTime,
       stop: () => { recording = true; }, // 通常の描画を止める
-    }));
+    };
+    // ?film=pinch は人生のピンチ編の宣伝動画
+    if (new URLSearchParams(location.search).get('film') === 'pinch') import('./film-pinch.js').then((m) => m.setupFilmPinch(api));
+    else import('./film.js').then((m) => m.setupFilm(api));
   }, 100);
 }

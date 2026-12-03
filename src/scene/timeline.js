@@ -5,6 +5,11 @@ import { stages, modeId } from '../mode.js';
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回転で前に進む距離（ukemi-roll.js と同じ）
 
 
+// 着地（ぶつかる瞬間）から、手で床を打つまでの秒（吹っ飛ぶ時間も入れる）
+export function slamSec(levelIndex) {
+  return preRollSec(levelIndex) + slamGapMs(levelIndex) / 1000;
+}
+
 // ぶつかってから受け身に入るまで（人生のピンチ編で吹っ飛んでいる秒）
 export function preRollSec(levelIndex) {
   return modeId() === 'pinch' ? stages()[levelIndex].fly : 0;

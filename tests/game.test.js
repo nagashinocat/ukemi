@@ -205,3 +205,15 @@ test('結果画面からタイトルに戻れる（モードを選び直す）',
   game.tap(0);
   expect(game.state).toBe('title');
 });
+
+test('人生のピンチ編で吹っ飛ぶ段階は、床を打つタイミングも吹っ飛ぶ時間だけ遅い（見た目の床打ちと合う）', async () => {
+  const { setMode } = await import('../src/mode.js');
+  const { PINCH } = await import('../src/pinch.js');
+  const { slamGapMs } = await import('../src/judge.js');
+  setMode('pinch');
+  try {
+    const i = PINCH.findIndex((p) => p.id === 'bull');
+    game.start(i);
+    expect(game.slamMs() - game.impactMs()).toBeCloseTo(PINCH[i].fly * 1000 + slamGapMs(i), 3);
+  } finally { setMode('fall'); }
+});

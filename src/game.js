@@ -1,5 +1,6 @@
 import { stages } from './mode.js';
-import { judgeLanding, judgeSlam, windowFor, slamGapMs } from './judge.js';
+import { judgeLanding, judgeSlam, windowFor } from './judge.js';
+import { slamSec } from './scene/timeline.js';
 
 const IGNORE_AFTER_START_MS = 300;
 
@@ -16,7 +17,7 @@ export function createGame({ now }) {
     lastCleared: null, // { levelIndex, judge } 最後にクリアした段階（結果の動画に使う）
 
     impactMs: () => fallStart + stages()[g.levelIndex].fallSec * 1000,
-    slamMs: () => g.impactMs() + slamGapMs(g.levelIndex),
+    slamMs: () => g.impactMs() + slamSec(g.levelIndex) * 1000,
     fallProgress() {
       const t = (pausedAt ?? now()) - fallStart;
       return Math.min(1, Math.max(0, t / (stages()[g.levelIndex].fallSec * 1000)));
