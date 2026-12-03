@@ -1,4 +1,4 @@
-import { LEVELS } from './levels.js';
+import { stages } from './mode.js';
 import { judgeLanding, judgeSlam, windowFor, slamGapMs } from './judge.js';
 
 const IGNORE_AFTER_START_MS = 300;
@@ -15,11 +15,11 @@ export function createGame({ now }) {
     bestIndex: -1,
     lastCleared: null, // { levelIndex, judge } 最後にクリアした段階（結果の動画に使う）
 
-    impactMs: () => fallStart + LEVELS[g.levelIndex].fallSec * 1000,
+    impactMs: () => fallStart + stages()[g.levelIndex].fallSec * 1000,
     slamMs: () => g.impactMs() + slamGapMs(g.levelIndex),
     fallProgress() {
       const t = (pausedAt ?? now()) - fallStart;
-      return Math.min(1, Math.max(0, t / (LEVELS[g.levelIndex].fallSec * 1000)));
+      return Math.min(1, Math.max(0, t / (stages()[g.levelIndex].fallSec * 1000)));
     },
 
     start(fromLevel = 0) {
@@ -67,7 +67,7 @@ export function createGame({ now }) {
       if (g.state !== 'replay') return;
       if (g.lastJudge === 'miss') {
         g.state = 'result';
-      } else if (g.levelIndex === LEVELS.length - 1) {
+      } else if (g.levelIndex === stages().length - 1) {
         g.state = 'clear';
       } else {
         g.levelIndex += 1;

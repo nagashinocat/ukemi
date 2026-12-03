@@ -1,8 +1,14 @@
 import { LEVELS } from '../levels.js';
 import { slamGapMs } from '../judge.js';
+import { stages, modeId } from '../mode.js';
 
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回転で前に進む距離（ukemi-roll.js と同じ）
 
+
+// 受け身のあと転がる回数（人生のピンチ編は大きいものほど多い）
+export function rollsFor(levelIndex) {
+  return modeId() === 'pinch' ? stages()[levelIndex].rolls : 1;
+}
 
 export function rollDurSec(levelIndex) {
   return slamGapMs(levelIndex) / 1000 / 0.8;

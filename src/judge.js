@@ -1,7 +1,7 @@
-import { LEVELS } from './levels.js';
+import { stages } from './mode.js';
 
-const LAST = LEVELS.length - 1;
-const lerp = (a, b, levelIndex) => Math.round(a + (b - a) * (levelIndex / LAST));
+// 今のモードの中での進み具合（最初の段階 0 → 最後の段階 1）で決める
+const lerp = (a, b, levelIndex) => Math.round(a + (b - a) * (levelIndex / (stages().length - 1)));
 
 export function windowFor(levelIndex) {
   return { landingMs: lerp(180, 70, levelIndex), slamMs: lerp(80, 35, levelIndex) };
