@@ -21,17 +21,6 @@ function sphere(r, color, extra) {
   return new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), lam(color, extra));
 }
 
-// 簡単な人（人混み・自転車の人・受験生など）
-function person(shirt, { h = 1.7, pants = 0x2b3445 } = {}) {
-  const g = new THREE.Group();
-  const k = h / 1.7;
-  const legs = cyl(0.13 * k, 0.11 * k, 0.8 * k, pants, 10); legs.position.y = 0.4 * k; legs.scale.x = 1.6; g.add(legs);
-  const body = cyl(0.2 * k, 0.17 * k, 0.62 * k, shirt, 12); body.position.y = 1.1 * k; g.add(body);
-  const head = sphere(0.13 * k, 0xf0c8a0); head.position.y = 1.55 * k; g.add(head);
-  const hair = sphere(0.135 * k, 0x2a2018); hair.scale.y = 0.6; hair.position.y = 1.6 * k; g.add(hair);
-  return g;
-}
-
 // バナナの皮：真ん中のふくらみと軸、まわりに広がって先が少し反った皮が4枚
 function bananaPeel() {
   const g = new THREE.Group();
@@ -136,6 +125,34 @@ function rider(k, h = 1.72) {
   sp.scale.set(h / 3, h, 1);
   return sp;
 }
+
+// 自転車の人（正面から見た、こいでいる姿。ぶつかる直前で焦った顔）
+const cyclistTex = canvasTex(128, 288, (c, w, h) => {
+  const cx = w / 2;
+  c.lineJoin = 'round'; c.strokeStyle = '#1b1b1b'; c.lineWidth = 3;
+  const shape = (f) => { c.beginPath(); f(); c.fill(); c.stroke(); };
+  // 脚：ひざを外へ開いてペダルをこぐ（片方は上、片方は下）
+  c.fillStyle = '#2b3445';
+  shape(() => { c.moveTo(cx - 20, 170); c.lineTo(cx - 40, 205); c.lineTo(cx - 26, 250); c.lineTo(cx - 14, 248); c.lineTo(cx - 24, 205); c.lineTo(cx - 6, 178); c.closePath(); });
+  shape(() => { c.moveTo(cx + 20, 170); c.lineTo(cx + 36, 196); c.lineTo(cx + 22, 222); c.lineTo(cx + 12, 216); c.lineTo(cx + 22, 196); c.lineTo(cx + 6, 178); c.closePath(); });
+  c.fillStyle = '#eee'; shape(() => { c.rect(cx - 32, 246, 20, 10); c.rect(cx + 8, 216, 20, 10); });
+  // 胴と腕（ハンドルを握る）
+  c.fillStyle = '#3a7bd5';
+  shape(() => { c.moveTo(cx - 36, 84); c.quadraticCurveTo(cx, 74, cx + 36, 84); c.lineTo(cx + 30, 178); c.lineTo(cx - 30, 178); c.closePath(); });
+  shape(() => { c.moveTo(cx - 34, 88); c.lineTo(cx - 52, 150); c.lineTo(cx - 40, 154); c.lineTo(cx - 24, 104); c.closePath(); });
+  shape(() => { c.moveTo(cx + 34, 88); c.lineTo(cx + 52, 150); c.lineTo(cx + 40, 154); c.lineTo(cx + 24, 104); c.closePath(); });
+  c.fillStyle = '#e8c4a8'; shape(() => { c.arc(cx - 47, 156, 8, 0, Math.PI * 2); }); shape(() => { c.arc(cx + 47, 156, 8, 0, Math.PI * 2); });
+  // 顔とヘルメット
+  shape(() => { c.rect(cx - 8, 60, 16, 20); });
+  shape(() => { c.ellipse(cx, 42, 24, 28, 0, 0, Math.PI * 2); });
+  c.fillStyle = '#f2c230';
+  shape(() => { c.moveTo(cx - 28, 36); c.quadraticCurveTo(cx - 28, 4, cx, 6); c.quadraticCurveTo(cx + 28, 4, cx + 28, 36); c.closePath(); });
+  // 焦った顔：まんまるの目、開いた口、汗
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(cx - 9, 44, 6, 0, Math.PI * 2); c.arc(cx + 9, 44, 6, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = '#1b1b1b'; c.beginPath(); c.arc(cx - 9, 44, 2.2, 0, Math.PI * 2); c.arc(cx + 9, 44, 2.2, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#7a2020'; shape(() => { c.ellipse(cx, 59, 5, 6, 0, 0, Math.PI * 2); });
+  c.fillStyle = '#8fd0ff'; shape(() => { c.moveTo(cx + 26, 30); c.quadraticCurveTo(cx + 32, 40, cx + 26, 44); c.quadraticCurveTo(cx + 20, 40, cx + 26, 30); });
+});
 
 // Meshy のモデル（彼女・力士・牛）を読み込んで、大きさをそろえる
 async function actor(url, height, { prefix, onlyBones = false } = {}) {
@@ -243,11 +260,10 @@ const STAGES = {
     board.position.set(2.6, 1.9, 0); board.rotation.y = -Math.PI / 2;
     g.add(board);
     g.add(box(0.1, 2.9, 4.6, lam(0x6b4a2b), 2.68, 0, 0));
-    const cols = [0x2a3d6b, 0x222222, 0x3b3b3b, 0x2a3d6b];
+    // 番号を探す受験生たち（満員電車と同じ平たい板の絵）
     for (let i = 0; i < 6; i++) {
-      const p = person(cols[i % 4]);
+      const p = rider(i + 1, 1.58 + (i % 3) * 0.07);
       p.position.set(1.3 + rnd() * 0.6, 0, (i - 2.5) * 0.9 + (i > 2 ? 1.2 : -1.2));
-      p.rotation.y = Math.PI / 2;
       g.add(p);
     }
     return {};
@@ -272,7 +288,10 @@ const STAGES = {
     const w1 = wheel(); w1.position.set(0, 0.34, 0.5); const w2 = wheel(); w2.position.set(0, 0.34, -0.5);
     bike.add(w1, w2);
     const frame = box(0.06, 0.06, 1.0, lam(0xd23a2a), 0, 0.6, 0); bike.add(frame);
-    const rider = person(0x3a7bd5); rider.position.set(0, 0.35, -0.15); rider.rotation.x = 0.35; bike.add(rider);
+    // 乗っている人は平たい板の絵（よけられなくて焦っている）
+    const cyclist = new THREE.Sprite(new THREE.SpriteMaterial({ map: cyclistTex, fog: true }));
+    cyclist.center.set(0.5, 0); cyclist.scale.set(0.62, 1.4, 1); cyclist.position.set(0, 0.22, 0.05);
+    bike.add(cyclist);
     // 先頭（前輪の前）が当たる面
     bike.rotation.y = Math.PI; // -Z へ進む
     g.add(bike);

@@ -342,7 +342,7 @@ function onStateChange(from, to) {
   if (to === 'rolling') {
     UI.showRolling();
     Audio.playSfx('land');
-    if (isPinch()) { UI.showLine('シュバッ！', 'swish'); Audio.playSfx('whoosh'); }
+    if (isPinch()) Audio.playSfx('whoosh');
     dust(new THREE.Vector3(0, 0, 0.4), 0.15);
   }
   if (to === 'landed') {

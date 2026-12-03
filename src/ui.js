@@ -48,7 +48,7 @@ export function showTitle(ready, bests = {}) {
     </div>` : '<div class="blink">♪ タップしてはじめる</div>'}`;
 }
 
-// 決めぜりふ・「シュバッ！」など（kind: before / success / swish）
+// 決めぜりふ（kind: before / success）
 export function showLine(text, kind) {
   line.textContent = text;
   line.className = `line ${kind} on`;

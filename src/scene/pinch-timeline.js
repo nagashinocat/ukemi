@@ -9,7 +9,7 @@ const BULL_CHARGE_SEC = 1.1; // 地面をかいてから突進するまで（突
 
 export const STAIRS_TOP_Z = -3.2;
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回で前に進む距離（ukemi-roll.js と同じ）
-const SPIN_SEC = 0.18; // 「シュバッ」と回る時間
+const SPIN_SEC = 0.18; // なぜか回って受け身しやすい向きを向く時間
 // 受け身は、前へ倒れかけた形（体が前に50度ほど傾いたところ）から入る。いったん直立に戻らないように
 const ENTRY_T = 0.12;
 const ENTRY_Z = rollKeys(ENTRY_T).rootPos[2];
