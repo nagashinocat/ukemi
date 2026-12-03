@@ -3,6 +3,9 @@
 import { PINCH } from '../pinch.js';
 import { rollDurSec } from './timeline.js';
 import { rollKeys } from './ukemi-roll.js';
+import { TACHIAI_SEC } from './creatures.js';
+
+const BULL_CHARGE_SEC = 1.1; // 地面をかいてから突進するまで（突進は1.1秒）
 
 export const STAIRS_TOP_Z = -3.2;
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回で前に進む距離（ukemi-roll.js と同じ）
@@ -99,8 +102,18 @@ export function pinchObjectAt(s, i) {
       return { x: 0, y: Math.max(0.2, 1.4 + 3 * s - 5 * s * s), z: 0.5 + 6 * s };
     }
     case 'bike': return s < 0 ? { x: 0, y: 0, z: 0.6 + 7 * a } : { x: 0, y: 0, z: 0.6 - 1.5 * (1 - Math.exp(-3 * s)) };
-    case 'bull': return s < 0 ? { x: 0, y: 0, z: 0.5 + 12 * a } : { x: 0, y: 0, z: 0.5 - 1.2 * (1 - Math.exp(-4 * s)) };
-    case 'sumo': return s < 0 ? { x: 0, y: 0, z: Math.min(10, 0.6 + 6 * a), charging: 0.6 + 6 * a < 10 } : { x: 0, y: 0, z: 0.6 - 0.6 * (1 - Math.exp(-4 * s)) };
+    case 'bull': {
+      // 遠くで前足で地面をかいて構え → 頭を下げて突進
+      if (s >= 0) return { x: 0, y: 0, z: 0.5 - 1.2 * (1 - Math.exp(-4 * s)) };
+      if (a > BULL_CHARGE_SEC) return { x: 0, y: 0, z: 0.5 + 12 * BULL_CHARGE_SEC, pawing: true };
+      return { x: 0, y: 0, z: 0.5 + 12 * a, charging: true };
+    }
+    case 'sumo': {
+      // 土俵の上で仕切って、立ち合いで一気に前へ（だんだん速く）
+      if (s >= 0) return { x: 0, y: 0, z: 0.6 - 0.6 * (1 - Math.exp(-4 * s)) };
+      if (a > TACHIAI_SEC) return { x: 0, y: 0, z: 3.2, shikiri: true };
+      return { x: 0, y: 0, z: 0.6 + 2.6 * (1 - Math.pow(1 - a / TACHIAI_SEC, 1.6)), charging: true };
+    }
     case 'truck': return s < 0 ? { x: 0, y: 0, z: -0.5 - 20 * a } : { x: 0, y: 0, z: -0.5 + 2.5 * (1 - Math.exp(-3 * s)) };
     case 'trolley': return s < 0 ? { x: 0, y: 0, z: -0.6 - 15 * a } : { x: 0, y: 0, z: -0.6 + 2 * (1 - Math.exp(-4 * s)) };
     case 'train': return s < 0 ? { x: 0, y: 0, z: a > 0.5 ? -4.6 : -0.6 - 8 * a } : { x: 0, y: 0, z: -0.6 + 1.2 * (1 - Math.exp(-4 * s)) };

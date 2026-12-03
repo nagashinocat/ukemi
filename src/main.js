@@ -634,6 +634,8 @@ window.__ukemi = {
     ensureStage(L);
     renderScene(s, outcome, L, 1 / 30, { snap: true });
     stage.update?.(0);
+    // 確認用：カメラを好きな位置に置く（{ pos: [x,y,z], look: [x,y,z] }）
+    if (this.cam) { camera.position.set(...this.cam.pos); camera.lookAt(...this.cam.look); }
     renderer.render(scene, camera);
   },
 };

@@ -9,8 +9,11 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { createRig, applyPose, lerpBones } from './pose.js';
 import { POSES } from './poses.js';
 import { STAND } from './ukemi-roll.js';
+import { bullPose, sumoPose } from './creatures.js';
 
 const lam = (c, extra) => mat(c, extra);
+const leanQ = new THREE.Quaternion();
+const AXIS_X = new THREE.Vector3(1, 0, 0);
 function cyl(rt, rb, h, color, seg = 16) {
   return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), lam(color));
 }
@@ -287,14 +290,9 @@ const STAGES = {
       async: true,
       update(s, o) {
         if (!bull) return;
-        slot.position.set(o.x, 0, o.z + 1.0);
-        const w = Math.sin(s * 22);
-        if (bull.rig) applyPose(bull.rig, { bones: {
-          'frontUpr.L': [35 * w, 0, 0], 'frontUpr.R': [-35 * w, 0, 0],
-          'rearLeg.L_01': [-30 * w, 0, 0], 'rearLeg.R_01': [30 * w, 0, 0],
-          head: [s < 0.1 ? 25 : 0, 0, 0],
-        } });
-        slot.position.y = Math.abs(w) * 0.12;
+        const p = bullPose(s, o);
+        applyPose(bull.rig, { bones: p.bones });
+        slot.position.set(o.x, p.bob, o.z + 1.0);
       },
     };
   },
@@ -313,11 +311,9 @@ const STAGES = {
       update(s, o) {
         if (!sumo) return;
         slot.position.set(o.x, 0, o.z + 0.35);
-        // 仕切り（かがむ）→ ぶちかまし（前のめりで突進）
-        const crouch = { ...STAND, Spine: [35, 0, 0], RightUpLeg: [-60, 0, -10], LeftUpLeg: [-60, 0, 10], RightLeg: [70, 0, 0], LeftLeg: [70, 0, 0], RightArm: [0, 60, 40], LeftArm: [0, -60, -40] };
-        const run = POSES.walk(s * 1.8).bones;
-        const bones = o.charging ? lerpBones(run, { Spine: [30, 0, 0], RightArm: [0, 80, 20], LeftArm: [0, -80, -20] }, 0.6) : crouch;
-        applyPose(sumo.rig, { bones });
+        const p = sumoPose(s, o);
+        leanQ.setFromAxisAngle(AXIS_X, (p.lean * Math.PI) / 180); // 体ごと前へ倒れ込む
+        applyPose(sumo.rig, { bones: p.bones, rootQuat: leanQ }, { ground: true });
       },
     };
   },
