@@ -5,9 +5,10 @@ import { LEVELS } from '../levels.js';
 // 実在の建物は形と色で「それっぽく」するだけ（ロゴ等は入れない）
 
 let seed = 1;
-const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+export const setSeed = (v) => { seed = v; };
+export const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-function canvasTex(w, h, draw) {
+export function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -17,7 +18,7 @@ function canvasTex(w, h, draw) {
   return t;
 }
 
-const windowTex = (cols, rows, base, lit) => canvasTex(128, 256, (g, w, h) => {
+export const windowTex = (cols, rows, base, lit) => canvasTex(128, 256, (g, w, h) => {
   g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     g.fillStyle = rnd() < 0.3 ? lit : '#22324a';
@@ -25,9 +26,9 @@ const windowTex = (cols, rows, base, lit) => canvasTex(128, 256, (g, w, h) => {
   }
 });
 
-const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+export const mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
-function box(w, h, d, material, x, y, z) {
+export function box(w, h, d, material, x, y, z) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   m.position.set(x, y + h / 2, z);
   return m;
@@ -41,7 +42,7 @@ const GROUNDS = {
   river: { base: '#9aa3a0', line: '#868e8b', far: 0x3f7fa8 },
 };
 
-function ground(group, kind = 'plaza') {
+export function ground(group, kind = 'plaza') {
   const G = GROUNDS[kind];
   const tex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = G.base; g.fillRect(0, 0, w, h);
@@ -65,7 +66,7 @@ function ground(group, kind = 'plaza') {
   group.add(far);
 }
 
-function city(group, minX = 110) {
+export function city(group, minX = 110) {
   const tex = windowTex(4, 8, '#5b6b80', '#ffe9a8');
   const m = new THREE.MeshLambertMaterial({ map: tex });
   for (let i = 0; i < 90; i++) {
@@ -140,7 +141,7 @@ function fujiLike(group) {
   // 主人公は山頂のそばから落ちる
 }
 
-function clouds(group, yMin, yMax, n, { x0 = 30, xr = 1500, zr = 2500, size = 200 } = {}) {
+export function clouds(group, yMin, yMax, n, { x0 = 30, xr = 1500, zr = 2500, size = 200 } = {}) {
   const tex = canvasTex(128, 128, (g) => {
     const gr = g.createRadialGradient(64, 64, 6, 64, 64, 62);
     gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');

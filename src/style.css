@@ -70,6 +70,20 @@ html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; tou
 .replay .rec { color: #ff3b3b; animation: blink 1s steps(2) infinite; }
 .replay .cut { display: inline-block; min-width: 3em; margin-left: .5em; color: #ffd23f; }
 
+/* タイトルのモード選択 */
+.actions.modes { gap: 12px; }
+.btn.mode { height: 64px; flex-direction: column; gap: 2px; width: 260px; }
+.btn.mode b { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 21px; letter-spacing: .04em; }
+.btn.mode .rec { font-size: 12px; font-weight: 600; opacity: .9; }
+.btn.mode.pinch { background: linear-gradient(180deg, #3a6cff, #1d3aa8); box-shadow: 0 4px 0 #0d1d5c; }
+
+/* 決めぜりふ・シュバッ！ */
+.line { top: 36%; opacity: 0; font-family: "Dela Gothic One", sans-serif; font-size: 34px; line-height: 1.25; padding: 0 16px; }
+.line.on { opacity: 1; animation: pop .35s cubic-bezier(.2, 1.9, .35, 1); }
+.line.before { color: #fff; -webkit-text-stroke: .07em #141729; paint-order: stroke fill; text-shadow: 0 4px 0 #141729; }
+.line.success { top: 42%; color: #ffd23f; -webkit-text-stroke: .07em #141729; paint-order: stroke fill; text-shadow: 0 4px 0 #141729; }
+.line.swish { top: 30%; font-size: 46px; font-style: italic; color: #fff; -webkit-text-stroke: .06em #1d3aa8; paint-order: stroke fill; text-shadow: 0 0 18px rgba(120, 180, 255, .9); }
+
 /* 結果画面のボタンと動画 */
 .actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; pointer-events: auto; }
 .btn { appearance: none; border: 0; box-sizing: border-box; width: 230px; height: 46px; line-height: 1.2; padding: 10px 20px; border-radius: 999px; font: 700 16px "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; color: #141729; background: #f1f3f6; box-shadow: 0 4px 0 #141729; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }

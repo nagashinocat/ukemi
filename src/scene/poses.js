@@ -29,9 +29,52 @@ const HERO = {
   LeftUpLeg: [0, 0, 14], LeftLeg: [0, 0, 0],
 };
 // 受け身から立ち上がったら、こっち（カメラ側 = -X）へ振り向いてポーズ
-function heroPose(t) {
+// worldYaw: 外側で回っている向き（人生のピンチ編で後ろ向きに転がったときは π）
+function heroPose(t, { worldYaw = 0 } = {}) {
   const k = smooth(Math.min(1, t * 2.5));
-  return { bones: lerpBones(STAND, HERO, k), rootQuat: q(0, -90 * k, 0) };
+  let end = -90 - (worldYaw * 180) / Math.PI;
+  end = ((end + 540) % 360) - 180; // 近いほうへ回る
+  return { bones: lerpBones(STAND, HERO, k), rootQuat: q(0, end * k, 0) };
+}
+
+// 歩く（t は秒。周期的）
+function walk(t) {
+  const w = Math.sin(t * Math.PI * 2 * 1.6);
+  return {
+    bones: {
+      ...STAND,
+      Spine: [4, 0, 0],
+      RightUpLeg: [-25 * w, 0, 0], LeftUpLeg: [25 * w, 0, 0],
+      RightLeg: [20 * Math.max(0, w), 0, 0], LeftLeg: [20 * Math.max(0, -w), 0, 0],
+      RightArm: [0, -25 * w, 75], LeftArm: [0, -25 * w, -75],
+    },
+  };
+}
+
+// すべって後ろへ倒れかける（k: 0〜1）
+function slip(k) {
+  const e = smooth(Math.min(1, Math.max(0, k)));
+  return {
+    bones: lerpBones(walk(0).bones, {
+      Spine: [-15, 0, 0], Neck: [20, 0, 0],
+      RightUpLeg: [-75, 0, 0], LeftUpLeg: [-40, 0, 0], RightLeg: [10, 0, 0], LeftLeg: [30, 0, 0],
+      RightArm: [0, 20, -40], LeftArm: [0, -20, 40],
+    }, e),
+    rootQuat: q(-50 * e, 0, 0),
+  };
+}
+
+// つまずいて前へ倒れかける（k: 0〜1）
+function trip(k) {
+  const e = smooth(Math.min(1, Math.max(0, k)));
+  return {
+    bones: lerpBones(walk(0).bones, {
+      Spine: [25, 0, 0], Spine1: [10, 0, 0],
+      RightUpLeg: [20, 0, 0], LeftUpLeg: [-45, 0, 0], LeftLeg: [50, 0, 0],
+      RightArm: [0, 70, 10], LeftArm: [0, -70, -10],
+    }, e),
+    rootQuat: q(45 * e, 0, 0),
+  };
 }
 
 // 成功：受け身のあと、前に2歩よろける
@@ -69,4 +112,4 @@ function splat(t) {
   };
 }
 
-export const POSES = { fall, heroPose, stagger, splat, stand: () => ({ bones: STAND }) };
+export const POSES = { fall, heroPose, stagger, splat, walk, slip, trip, stand: () => ({ bones: STAND }) };

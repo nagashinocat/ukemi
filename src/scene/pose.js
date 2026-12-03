@@ -14,16 +14,17 @@ const E = new THREE.Euler();
 const V = new THREE.Vector3();
 const D2R = Math.PI / 180;
 
-export function createRig(holder, model) {
+// prefix: 骨の名前の頭（Mixamo なら mixamorig:）。onlyBones: 骨だけを集める（牛など名前に頭がないもの）
+export function createRig(holder, model, prefix = PREFIX, onlyBones = false) {
   model.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
   const bones = new Map();
   model.traverse((o) => {
-    if (!PREFIX.test(o.name)) return;
+    if (!prefix.test(o.name) || (onlyBones && !o.isBone)) return;
     const rel = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     const restWorld = new THREE.Quaternion();
     rel.decompose(new THREE.Vector3(), restWorld, new THREE.Vector3());
-    bones.set(o.name.replace(PREFIX, ''), { obj: o, restLocal: o.quaternion.clone(), restWorld });
+    bones.set(o.name.replace(prefix, ''), { obj: o, restLocal: o.quaternion.clone(), restWorld });
   });
   return { holder, model, bones };
 }

@@ -59,6 +59,11 @@ export function createGame({ now }) {
       pausedAt = null;
     },
 
+    toTitle() {
+      g.state = 'title';
+      g.lastJudge = null;
+    },
+
     startReplay() {
       if (g.state === 'landed') g.state = 'replay';
     },

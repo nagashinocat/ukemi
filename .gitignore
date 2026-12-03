@@ -3,4 +3,5 @@ dist
 .superpowers
 scratch
 music/out
-public/models/hero.glb.js
+public/models/*.glb.js
+public/_preview

@@ -11,6 +11,10 @@ import { sideCamera, snapSideCamera, replayCamera, shake, applyShake } from './s
 import { initEffects, dust, shockwave, burn, updateEffects, clearEffects } from './scene/effects.js';
 import { heroAltitude, heroStateAt, rollDurSec } from './scene/timeline.js';
 import * as UI from './ui.js';
+import { setMode, modeId, stages } from './mode.js';
+import { pinchHeroAt, pinchObjectAt } from './scene/pinch-timeline.js';
+import { buildPinchStage } from './scene/pinch-stage.js';
+import { rollsFor } from './scene/timeline.js';
 import { pickMimeType, extensionFor, clipRange, shareText, shareTextFail, xIntentUrl } from './share.js';
 import { loadOverlayAssets, drawOverlay } from './overlay.js';
 import * as Audio from './audio.js';
@@ -110,11 +114,14 @@ let lastFrame = performance.now();
 let prevReplayScene = -Infinity;
 let lastCut = null;
 
+const isPinch = () => modeId() === 'pinch';
+
 function ensureStage(levelIndex) {
-  if (stageLevel === levelIndex) return;
+  const key = `${modeId()}:${levelIndex}`;
+  if (stageLevel === key) return;
   stage?.dispose();
-  stage = buildStage(scene, levelIndex);
-  stageLevel = levelIndex;
+  stage = isPinch() ? buildPinchStage(scene, levelIndex) : buildStage(scene, levelIndex);
+  stageLevel = key;
 }
 
 // 完璧のときは、床を打ったあと少しスローに見せる
@@ -128,15 +135,80 @@ function visualTime(s, outcome, levelIndex) {
 
 // 着地のあと、結果の動きを見せてからリプレイへ移るまでの秒
 function holdSec(outcome, levelIndex) {
-  if (outcome === 'miss') return 1.3;
-  if (outcome === 'perfect') return rollDurSec(levelIndex) + 0.36 + 1.1;
-  return rollDurSec(levelIndex) + 0.9;
+  if (outcome === 'miss') return isPinch() ? 1.8 : 1.3;
+  const rolls = rollDurSec(levelIndex) * rollsFor(levelIndex);
+  if (outcome === 'perfect') return rolls + 0.36 + 1.1;
+  return rolls + 0.9;
 }
 
 const tmp = new THREE.Vector3();
 const sky = new THREE.Color();
 
+const PINCH_SKY = new THREE.Color(0x9cc8ec);
+const EVENING_SKY = new THREE.Color(0xf2a86b);
+
+// 人生のピンチ編：主人公（なぜか回転して向きを変える）と、ぶつかってくるもの
+function renderPinch(s, outcome, levelIndex) {
+  const st = pinchHeroAt(s, outcome, levelIndex);
+  hero.setYaw(st.yaw);
+  hero.setPose(st.pose, st.t, st.y, st.z, st.opts);
+  stage.updateObjects(s);
+  hero.worldPos(tmp);
+  stage.setShadow(st.y, tmp.z, 0);
+  const sk = stages()[levelIndex].id === 'slap' ? EVENING_SKY : PINCH_SKY;
+  scene.background = sk;
+  scene.fog.color.copy(sk);
+  scene.fog.near = 150; scene.fog.far = 2500;
+  stars.visible = false;
+  earth.visible = false; moon.visible = false;
+  return { visual: st.y, real: 0, phase: s < 0 ? 'fall' : 'ground', worldZ: st.worldZ };
+}
+
+// 人生のピンチ編のカメラ
+//   ぶつかる前：迫ってくるものの線に沿って、主人公の斜め後ろから見る（縦画面でも遠くから来るのが見える）
+//   ぶつかったあと：真横から見て、転がるのを追う
+const pinchLook = new THREE.Vector3();
+const camWant = new THREE.Vector3();
+const lookWant = new THREE.Vector3();
+function pinchCamera(s, levelIndex, dt, snap = false) {
+  hero.worldPos(tmp);
+  const st = stages()[levelIndex];
+  const o = pinchObjectAt(s, levelIndex);
+  const yc = 1.0 + Math.max(0, tmp.y) * 0.7;
+  const side = () => { camWant.set(-6.5, yc + 1.0, tmp.z); lookWant.set(0, yc, tmp.z); };
+  if (s < 0 && (st.from === 'front' || st.from === 'back')) {
+    const sign = st.from === 'front' ? 1 : -1; // 迫ってくる側
+    const ahead = Math.max(-8, Math.min(8, o.z - tmp.z));
+    camWant.set(-1.7, 2.2, tmp.z - sign * 5.6);
+    lookWant.set(-0.2, 1.2 + Math.min(2, Math.max(0, o.y - 1) * 0.3), tmp.z + ahead * 0.35);
+  } else if (s < 0 && st.from === 'above') {
+    camWant.set(-10, 2.2, tmp.z + 1.2);
+    lookWant.set(0, 3.6, tmp.z + 1.6);
+  } else {
+    side();
+  }
+  const k = snap ? 1 : 1 - Math.exp(-dt * (s < 0 ? 9 : 4));
+  camera.position.lerp(camWant, k);
+  pinchLook.lerp(lookWant, k);
+  camera.lookAt(pinchLook);
+}
+
+// モードに合わせて、主人公を描いてカメラを動かす（プレイ・動画で共通）
+function renderScene(s, outcome, levelIndex, dt, { snap = false } = {}) {
+  if (isPinch()) {
+    const alt = renderPinch(s, outcome, levelIndex);
+    pinchCamera(s, levelIndex, dt, snap);
+    return alt;
+  }
+  const alt = renderHero(s, outcome, levelIndex);
+  burn(hero, LEVELS[levelIndex].id === 'moon' && alt.real < 150000 && alt.real > 20000, dt);
+  if (snap) snapSideCamera(camera, hero.root.position.y, 0);
+  else sideCamera(camera, Math.max(0, hero.root.position.y), hero.root.position.z, alt.phase, dt);
+  return alt;
+}
+
 function renderHero(s, outcome, levelIndex) {
+  hero.setYaw(0);
   const st = heroStateAt(s, outcome, levelIndex);
   hero.setPose(st.pose, st.t, st.y, st.z);
   const alt = s < 0 ? heroAltitude(s, levelIndex) : { visual: 0, real: 0, phase: 'ground' };
@@ -179,6 +251,7 @@ function frame(now) {
 
   switch (game.state) {
     case 'title': {
+      if (isPinch()) setMode('fall'); // タイトルの背景は落下編の家の屋根
       ensureStage(0);
       renderHero(-LEVELS[0].fallSec, 'good', 0);
       hero.setPose('heroPose', 1, 6, 0.2);
@@ -194,10 +267,9 @@ function frame(now) {
       ensureStage(L);
       const s = (now - game.impactMs()) / 1000;
       const outcome = game.lastJudge ?? 'good';
-      const alt = renderHero(visualTime(s, outcome, L), outcome, L);
-      if (game.state === 'falling') UI.setAltitude(alt.real);
-      burn(hero, LEVELS[L].id === 'moon' && alt.real < 150000 && alt.real > 20000, dt);
-      sideCamera(camera, Math.max(0, hero.root.position.y), hero.root.position.z, alt.phase, dt);
+      const alt = renderScene(visualTime(s, outcome, L), outcome, L, dt);
+      if (game.state === 'falling' && !isPinch()) UI.setAltitude(alt.real);
+      if (isPinch()) pinchLines(s);
       if (game.state === 'landed' && s > holdSec(game.lastJudge, L)) {
         game.startReplay();
       }
@@ -207,8 +279,8 @@ function frame(now) {
       const elapsed = (now - replayStart) / 1000;
       const c = cutAt(elapsed, plan);
       if (!c) { game.finishReplay(); break; }
-      renderHero(c.sceneTimeSec, game.lastJudge, L);
-      burn(hero, false);
+      if (isPinch()) renderPinch(c.sceneTimeSec, game.lastJudge, L);
+      else { renderHero(c.sceneTimeSec, game.lastJudge, L); burn(hero, false); }
       if (c.cut !== lastCut) {
         // 角度が変わったら、受け身を始めから見せ直す（土煙や衝撃波も出し直す）
         UI.showReplay(c.cut);
@@ -234,6 +306,7 @@ function frame(now) {
     }
     case 'clear': {
       // 決めポーズを正面から（主人公はカメラ側 = -X を向いている）
+      hero.setYaw(0);
       hero.setPose('heroPose', 1, 0, 0);
       stage.setShadow(0, 0.3);
       hero.center(tmp);
@@ -253,23 +326,27 @@ function frame(now) {
 function onStateChange(from, to) {
   const L = game.levelIndex;
   if (to === 'title') {
-    UI.showTitle(game.bestIndex, false);
+    UI.showTitle(false, bests());
   }
   if (to === 'falling') {
     clearEffects();
     ensureStage(L);
     UI.showFall(L);
-    const s0 = -LEVELS[L].fallSec;
-    hero.setPose('fall', 0, heroAltitude(s0, L).visual, 0);
-    snapSideCamera(camera, hero.root.position.y, 0);
-    Audio.playBgm('fall', { rate: 1 + 0.15 * (L / LAST) });
+    lineShown = null;
+    renderScene(-stages()[L].fallSec, 'good', L, 0, { snap: true });
+    Audio.playBgm('fall', { rate: 1 + 0.15 * (L / (stages().length - 1)) });
   }
   if (to === 'rolling') {
     UI.showRolling();
     Audio.playSfx('land');
+    if (isPinch()) { UI.showLine('シュバッ！', 'swish'); Audio.playSfx('whoosh'); }
     dust(new THREE.Vector3(0, 0, 0.4), 0.15);
   }
-  if (to === 'landed') onJudge(game.lastJudge, L);
+  if (to === 'landed') {
+    onJudge(game.lastJudge, L);
+    const line = stages()[L].successLine;
+    if (isPinch() && line && game.lastJudge !== 'miss') setTimeout(() => UI.showLine(line, 'success'), 700);
+  }
   if (to === 'replay') {
     plan = replayPlan(game.lastJudge, L);
     replayStart = performance.now();
@@ -280,27 +357,51 @@ function onStateChange(from, to) {
   if (to === 'result') {
     saveBest(storage, game.bestIndex);
     const lc = game.lastCleared;
-    UI.showResult(L, game.bestIndex, { canVideo: canRecord() && !!lc, clearedName: lc ? LEVELS[lc.levelIndex].name : '' });
+    UI.showResult(L, game.bestIndex, { canVideo: canRecord() && !!lc, clearedName: lc ? stages()[lc.levelIndex].name : '' });
     UI.setXLink(xIntentUrl(lc ? shareText(lc.levelIndex, false) : shareTextFail(), shareUrl));
     Audio.playBgm('title');
     resetClip();
   }
   if (to === 'clear') {
     saveBest(storage, game.bestIndex);
-    UI.showClear({ canVideo: canRecord() });
-    UI.setXLink(xIntentUrl(shareText(LEVELS.length - 1, true), shareUrl));
+    UI.showClear({ canVideo: canRecord(), pinch: isPinch() });
+    UI.setXLink(xIntentUrl(shareText(stages().length - 1, true), shareUrl));
     Audio.playBgm('clear');
     resetClip();
   }
 }
 
 let titleShown = false;
+// 各モードの最高記録
+function bests() {
+  const cur = modeId();
+  const out = {};
+  for (const id of ['fall', 'pinch']) { setMode(id); out[id] = loadBest(storage); }
+  setMode(cur);
+  return out;
+}
+let lineShown = null;
+function pinchLines(s) {
+  const l = stages()[game.levelIndex];
+  if (!l.beforeLine) return;
+  const at = l.id === 'exam' ? -0.9 : -1.4;
+  if (s > at && s < 0 && lineShown !== l.id) { lineShown = l.id; UI.showLine(l.beforeLine, 'before'); }
+}
 
 // 確認用：?debugLevel=3 で東京タワーから始める
 const debugLevel = (() => {
   const n = Number(new URLSearchParams(location.search).get('debugLevel'));
-  return Number.isInteger(n) && n > 0 && n < LEVELS.length ? n : 0;
+  return Number.isInteger(n) && n > 0 && n < 30 ? n : 0;
 })();
+// 確認用：?mode=pinch で人生のピンチ編をすぐ始める
+const debugMode = new URLSearchParams(location.search).get('mode');
+
+// モードを選んで始める
+function startMode(id, from = 0) {
+  setMode(id);
+  game.bestIndex = loadBest(storage);
+  game.start(Math.min(from, stages().length - 1));
+}
 
 // ---- 入力：タップ / クリック / スペース ----
 function press(timeStamp) {
@@ -309,13 +410,13 @@ function press(timeStamp) {
   // 最初のタップは音を出してタイトル曲を流すだけ（ブラウザはタップがあるまで音を出せない）
   if (game.state === 'title' && !titleShown) {
     titleShown = true;
-    UI.showTitle(game.bestIndex, true);
+    UI.showTitle(true, bests());
     Audio.playBgm('title');
     return;
   }
   if (game.state === 'title') {
-    game.start(debugLevel);
-    return;
+    if (debugMode) startMode(debugMode, debugLevel);
+    return; // モードはボタンで選ぶ
   }
   if (game.state === 'result' || game.state === 'clear') return; // 「もう一度」ボタンで始める
   game.tap(timeStamp);
@@ -332,6 +433,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Space' && e.code !== 'Enter')) return;
   if (recording) return;
   e.preventDefault();
+  if (game.state === 'title' && titleShown) { startMode('fall'); return; }
   if (game.state === 'result' || game.state === 'clear') { game.start(0); return; }
   press(e.timeStamp);
 });
@@ -371,7 +473,7 @@ function resetClip() {
 
 // 最後にクリアした段階の「落下から着地まで」を横から再生しながら録画する
 async function makeClip() {
-  const target = game.state === 'clear' ? { levelIndex: LEVELS.length - 1, judge: game.lastJudge } : game.lastCleared;
+  const target = game.state === 'clear' ? { levelIndex: stages().length - 1, judge: game.lastJudge } : game.lastCleared;
   if (recording || !target || !canRecord()) return;
   recording = true;
   UI.showMaking(true);
@@ -387,7 +489,7 @@ async function makeClip() {
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
     // 動画では主人公を少し下に映して、上のロゴ・文字と顔が重ならないようにする
-    camera.setViewOffset(W, H, 0, -H * 0.17, W, H);
+    camera.setViewOffset(W, H, 0, -H * (isPinch() ? 0.02 : 0.17), W, H);
     camera.updateProjectionMatrix();
     ensureStage(L);
     clearEffects();
@@ -401,8 +503,7 @@ async function makeClip() {
 
     const { startSec, endSec } = clipRange(L);
     const slam = slamGapMs(L) / 1000;
-    renderHero(startSec, judge, L);
-    snapSideCamera(camera, hero.root.position.y, 0);
+    renderScene(startSec, judge, L, 0, { snap: true });
     Audio.stopBgm();
     Audio.playBgm('fall', { rate: 1 + 0.15 * (L / LAST) });
     mr.start(200);
@@ -415,21 +516,19 @@ async function makeClip() {
         const s = startSec + (now - t0) / 1000;
         const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
         last = now;
-        const alt = renderHero(visualTime(s, judge, L), judge, L);
-        burn(hero, LEVELS[L].id === 'moon' && alt.real < 150000 && alt.real > 20000, dt);
+        const alt = renderScene(visualTime(s, judge, L), judge, L, dt);
         if (prevS < 0 && s >= 0) { Audio.playSfx('land'); dust(new THREE.Vector3(0, 0, 0.4), 0.15); }
         if (prevS < slam && s >= slam) {
           if (judge === 'perfect') { shockwave(hero.leftHand(tmp)); shake(camera, 0.35); Audio.playSfx('slam'); }
           Audio.playJingle(judge);
         }
         prevS = s;
-        sideCamera(camera, Math.max(0, hero.root.position.y), hero.root.position.z, s < 0 ? 'fall' : 'ground', dt);
         updateEffects(dt);
         stage.update(dt);
         applyShake(camera, dt);
         renderer.render(scene, camera);
         ctx2d.drawImage(renderer.domElement, 0, 0, W, H);
-        drawOverlay(ctx2d, W, H, { levelIndex: L, altitude: s < 0 ? alt.real : null, judge, judgeShown: s >= slam, s });
+        drawOverlay(ctx2d, W, H, { levelIndex: L, altitude: s < 0 && !isPinch() ? alt.real : null, label: isPinch() && s < 0 ? stages()[L].heightLabel : null, judge, judgeShown: s >= slam, s });
         if (s < endSec) requestAnimationFrame(step);
         else resolve();
       };
@@ -461,7 +560,7 @@ async function makeClip() {
 }
 
 function shareTextNow() {
-  if (game.state === 'clear') return shareText(LEVELS.length - 1, true);
+  if (game.state === 'clear') return shareText(stages().length - 1, true);
   return game.lastCleared ? shareText(game.lastCleared.levelIndex, false) : shareTextFail();
 }
 
@@ -502,6 +601,9 @@ document.getElementById('ui').addEventListener('click', (e) => {
   if (act === 'share') shareClip();
   if (act === 'save') saveClip();
   if (act === 'again') game.start(0);
+  if (act === 'mode-fall') startMode('fall', debugLevel);
+  if (act === 'mode-pinch') startMode('pinch', debugLevel);
+  if (act === 'title') { resetClip(); game.toTitle(); UI.showTitle(true, bests()); Audio.playBgm('title'); }
 });
 
 // ---- 起動 ----
@@ -520,7 +622,18 @@ loadHero(scene, './models/hero.glb.js').then((h) => {
 requestAnimationFrame(frame);
 
 // テスト・確認用の入口
-window.__ukemi = { game, press, audio: Audio.audioState };
+window.__ukemi = {
+  game, press, audio: Audio.audioState,
+  // 確認用：今の段階を、ぶつかる（着地する）瞬間から s 秒の時点で止めて描く
+  debugAt(s, outcome = s < 0 ? 'good' : 'perfect') {
+    recording = true;
+    const L = game.levelIndex;
+    ensureStage(L);
+    renderScene(s, outcome, L, 1 / 30, { snap: true });
+    stage.update?.(0);
+    renderer.render(scene, camera);
+  },
+};
 
 // 宣伝動画の撮影用（?film=1 のときだけ読み込む）
 if (new URLSearchParams(location.search).has('film')) {

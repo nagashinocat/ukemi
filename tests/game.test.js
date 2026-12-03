@@ -194,3 +194,14 @@ test('最後にクリアした段階を覚える（動画に使う）', () => {
   game.start();
   expect(game.lastCleared).toBe(null);
 });
+
+test('結果画面からタイトルに戻れる（モードを選び直す）', () => {
+  game.start();
+  game.tap(game.impactMs() - 1000);
+  game.startReplay(); game.finishReplay();
+  expect(game.state).toBe('result');
+  game.toTitle();
+  expect(game.state).toBe('title');
+  game.tap(0);
+  expect(game.state).toBe('title');
+});

@@ -3,6 +3,7 @@
 import { PINCH } from '../pinch.js';
 import { rollDurSec } from './timeline.js';
 
+export const STAIRS_TOP_Z = -3.2;
 const ROLL_END_Z = 2 * Math.PI * 0.3; // 受け身1回で前に進む距離（ukemi-roll.js と同じ）
 const SPIN_SEC = 0.18; // 「シュバッ」と回る時間
 const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
@@ -19,9 +20,10 @@ function before(s, i) {
   const id = P(i).id;
   if (id === 'stairs') {
     // 階段の上を歩いて、踏み外して転げ落ちる
-    if (s < -0.6) return { pose: 'walk', t: s, y: 3, z: -0.72 + (s + 0.6) * 1.2 };
+    // 階段（13段・高さ3m）は z=-3.2 の上の段から z=0 の下まで続く
+    if (s < -0.6) return { pose: 'walk', t: s, y: 3, z: STAIRS_TOP_Z + (s + 0.6) * 1.2 };
     const u = (s + 0.6) / 0.6;
-    return { pose: 'fall', t: s, y: 3 * (1 - u * u), z: -0.72 * (1 - u) };
+    return { pose: 'fall', t: s, y: 3 * (1 - u * u), z: STAIRS_TOP_Z * (1 - u) };
   }
   if (id === 'banana' || id === 'ice') {
     if (s > -0.3) return { pose: 'slip', t: 1 + s / 0.3, y: 0, z: s * 1.2 };

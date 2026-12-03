@@ -1,5 +1,5 @@
 // 動画に描き込む文字とロゴ（画面の文字はHTMLなので録画に入らないため、2Dキャンバスに描く）
-import { LEVELS } from './levels.js';
+import { stages } from './mode.js';
 import { formatMeters } from './format.js';
 
 const FONT = '"Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif';
@@ -75,8 +75,8 @@ export function rays(ctx, x, y, r, t) {
 }
 
 // s: 着地からの秒、alt: 表示する高さ(m)、judge: 'perfect' | 'good'、judgeShown: 判定を出すか
-export function drawOverlay(ctx, W, H, { levelIndex, altitude, judge, judgeShown, s }) {
-  const l = LEVELS[levelIndex];
+export function drawOverlay(ctx, W, H, { levelIndex, altitude, label = null, judge, judgeShown, s }) {
+  const l = stages()[levelIndex];
   if (logo?.complete && logo.naturalWidth) {
     const w = W * 0.72;
     const h = (w * logo.naturalHeight) / logo.naturalWidth;
@@ -87,11 +87,12 @@ export function drawOverlay(ctx, W, H, { levelIndex, altitude, judge, judgeShown
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd23f';
   ctx.shadowColor = INK; ctx.shadowOffsetY = 3;
-  ctx.fillText(`STAGE ${levelIndex + 1} / ${LEVELS.length}`, W / 2, H * 0.215);
+  ctx.fillText(`STAGE ${levelIndex + 1} / ${stages().length}`, W / 2, H * 0.215);
   ctx.restore();
   metalText(ctx, l.name, W / 2, H * 0.26, Math.min(W * 0.085, (W * 0.9) / Math.max(4, l.name.length)), 'silver');
 
   if (altitude !== null) metalText(ctx, formatMeters(altitude), W / 2, H * 0.87, W * 0.11, 'silver');
+  if (label) metalText(ctx, label, W / 2, H * 0.9, Math.min(W * 0.1, (W * 0.9) / Math.max(4, label.length)), 'silver');
 
   if (judgeShown) {
     if (judge === 'perfect') rays(ctx, W / 2, H * 0.36, W * 0.55, s);
