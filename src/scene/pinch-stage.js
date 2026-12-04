@@ -2,7 +2,7 @@
 // 主人公は z 軸の上を動き、カメラは -X 側から見る。奥（+X）が背景。
 import * as THREE from 'three';
 import { PINCH } from '../pinch.js';
-import { pinchObjectAt, STAIRS_TOP_Z, ROBOT } from './pinch-timeline.js';
+import { pinchObjectAt, STAIRS_TOP_Z, ROBOT, MANHOLE_DEPTH } from './pinch-timeline.js';
 import { canvasTex, windowTex, mat, box, ground, city, setSeed, rnd } from './stage.js';
 import { loadGltf } from './models.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -315,10 +315,59 @@ const STAGES = {
     return {};
   },
   manhole: (g) => {
+    // 蓋の外れたマンホール。地面の下は、手前の壁を取り払った断面（下水道）
     ground(g); city(g);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 24), lam(0x3a3a3e));
-    lid.position.set(0, 0.04, 0.2); lid.rotation.x = 0.12;
-    g.add(lid);
+    const R = 0.42, D = MANHOLE_DEPTH;
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(R, 32), new THREE.MeshBasicMaterial({ color: 0x0c0c10 }));
+    hole.rotation.x = -Math.PI / 2; hole.position.set(0, 0.012, 0); g.add(hole);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.08, 32), lam(0x55575c));
+    rim.rotation.x = -Math.PI / 2; rim.position.set(0, 0.014, 0); g.add(rim);
+    // 外れた蓋（模様つき）と、置き忘れたカラーコーン
+    const lidTex = canvasTex(128, 128, (c, w) => {
+      c.fillStyle = '#4a4c52'; c.fillRect(0, 0, w, w);
+      c.strokeStyle = '#2e3034'; c.lineWidth = 5;
+      for (let r = 14; r < 64; r += 14) { c.beginPath(); c.arc(64, 64, r, 0, Math.PI * 2); c.stroke(); }
+      for (let k = 0; k < 8; k++) { c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + 60 * Math.cos(k * Math.PI / 4), 64 + 60 * Math.sin(k * Math.PI / 4)); c.stroke(); }
+    });
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.06, 32), [lam(0x3a3c40), new THREE.MeshLambertMaterial({ map: lidTex }), lam(0x3a3c40)]);
+    lid.position.set(0.9, 0.03, 0.9); lid.rotation.z = 0.04; g.add(lid);
+    const cone = new THREE.Group();
+    cone.add(box(0.36, 0.04, 0.36, lam(0x222222), 0, 0, 0));
+    const c1 = cyl(0.03, 0.15, 0.6, 0xff6a1a, 16); c1.position.y = 0.34; cone.add(c1);
+    const band = cyl(0.085, 0.11, 0.12, 0xffffff, 16); band.position.y = 0.36; cone.add(band);
+    cone.position.set(1.2, 0, 1.7); cone.rotation.z = Math.PI / 2 - 0.05; cone.position.y = 0.15; // 倒れている
+    g.add(cone);
+    // 縦穴（内側だけ見える筒。手前は見えないので断面になる）とはしご
+    const brick = canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = '#6d5a4d'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#4a3c33'; c.lineWidth = 3;
+      for (let y = 0; y <= h; y += 32) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+        for (let x = (y / 32) % 2 ? 32 : 0; x <= w; x += 64) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 32); c.stroke(); } }
+    });
+    brick.wrapS = brick.wrapT = THREE.RepeatWrapping;
+    const shaftTex = brick.clone(); shaftTex.repeat.set(3, 2); shaftTex.needsUpdate = true;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.9, 32, 1, true), new THREE.MeshLambertMaterial({ map: shaftTex, side: THREE.BackSide }));
+    shaft.position.set(0, -0.45, 0); g.add(shaft);
+    // 下水道：天井（下向きの面だけ）、奥の壁、通路、水路
+    const ceil = new THREE.Shape();
+    ceil.moveTo(-3, -30); ceil.lineTo(3, -30); ceil.lineTo(3, 30); ceil.lineTo(-3, 30);
+    const ch = new THREE.Path(); ch.absarc(0, 0, R, 0, Math.PI * 2, true); ceil.holes.push(ch);
+    const ceiling = new THREE.Mesh(new THREE.ShapeGeometry(ceil, 32), lam(0x4a4f55));
+    ceiling.rotation.x = Math.PI / 2; ceiling.position.y = -0.9; g.add(ceiling);
+    const wallTex = brick.clone(); wallTex.repeat.set(20, 1.2); wallTex.needsUpdate = true;
+    // 奥の壁は地面のすぐ下から水路の下まで（すき間から空が見えないように）
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, D + 1), new THREE.MeshLambertMaterial({ map: wallTex }));
+    wall.rotation.y = -Math.PI / 2; wall.position.set(1.9, -0.02 - (D + 1) / 2, 0); g.add(wall);
+    g.add(box(2.2, 0.3, 60, lam(0x7c7f84), -0.6, -D - 0.3, 0)); // 通路（主人公が転がる床）
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 60), new THREE.MeshPhongMaterial({ color: 0x2f5a52, shininess: 80, specular: 0x557766 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(1.2, -D - 0.25, 0); g.add(water);
+    g.add(box(8, 6, 60, lam(0x2c2f33), -2.0, -D - 6.25, 0)); // 床の下（土台）
+    // 奥の壁の配管と、はしご
+    const pipe = cyl(0.12, 0.12, 60, 0x8a6a3a, 12); pipe.rotation.x = Math.PI / 2; pipe.position.set(1.75, -1.4, 0); g.add(pipe);
+    for (let y = -0.4; y > -D + 0.2; y -= 0.32) {
+      const rung = cyl(0.02, 0.02, 0.36, 0xa8adb4, 8); rung.rotation.z = Math.PI / 2; rung.position.set(0.32, y, 0.16);
+      rung.rotation.y = Math.PI / 2; g.add(rung);
+    }
     return {};
   },
   stairs: (g) => {

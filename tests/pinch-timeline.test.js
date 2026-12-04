@@ -32,16 +32,19 @@ test('自分で転ぶときは、その場ですぐ受け身', () => {
   expect(pinchHeroAt(0.05, 'good', i).pose).toBe('roll');
 });
 
-test('回転は1回だけ。吹っ飛んでいるあいだに回って、押される向きを向く', () => {
-  for (const id of ['bull', 'slap']) {
+test('余計な横回転はしない：前から来たら受け身しやすい向きへ半回転だけ、後ろから・自分で転ぶときは回らない', () => {
+  const spin = (id) => {
     const i = idx(id);
-    const start = pinchHeroAt(0.001, 'good', i).yaw;
-    const landed = pinchHeroAt(PINCH[i].fly + 0.01, 'good', i).yaw;
-    expect(Math.cos(landed), id).toBeCloseTo(-1, 3); // 後ろ（-Z）向き
-    const spun = Math.abs(start - landed);
-    expect(spun, id).toBeGreaterThan(Math.PI);
-    expect(spun, id).toBeLessThan(2 * Math.PI + Math.PI + 0.01); // 1回転＋向きを変える分まで
-  }
+    let lo = Infinity, hi = -Infinity;
+    for (let s = -0.001; s <= PINCH[i].fly + rollDurSec(i); s += 0.005) {
+      const y = pinchHeroAt(s, 'good', i).yaw; lo = Math.min(lo, y); hi = Math.max(hi, y);
+    }
+    return hi - lo;
+  };
+  for (const id of ['bull', 'slap', 'robot']) expect(spin(id), id).toBeCloseTo(Math.PI, 2);
+  for (const id of ['train', 'truck', 'trolley', 'banana', 'stairs', 'exam']) expect(spin(id), id).toBeLessThan(0.01);
+  const i = idx('bull');
+  expect(Math.cos(pinchHeroAt(PINCH[i].fly + 0.01, 'good', i).yaw)).toBeCloseTo(-1, 3); // 押される向き（-Z）
 });
 
 test('大きいものほど遠くへ吹っ飛ぶ。受け身のあとは立つ', () => {
@@ -108,4 +111,21 @@ test('巨大ロボはロケットパンチ：拳は腕の先についていて�
   expect(d(f2, f3)).toBeGreaterThan(d(f1, f2)); // 加速
   const hit = pinchObjectAt(0, i);
   expect(hit.y).toBeCloseTo(1.2, 3);
+});
+
+test('マンホール：蓋のない穴へ歩いていき、まっすぐ下へ落ちて、底で前回り受け身', async () => {
+  const { MANHOLE_DEPTH } = await import('../src/scene/pinch-timeline.js');
+  const i = idx('manhole');
+  expect(MANHOLE_DEPTH).toBeGreaterThan(2);
+  expect(pinchHeroAt(-1.5, 'good', i).pose).toBe('walk');
+  const mid = pinchHeroAt(-0.3, 'good', i);
+  expect(mid.y).toBeLessThan(-0.3); // 穴の中を落ちている
+  expect(mid.z).toBeCloseTo(pinchHeroAt(-0.1, 'good', i).z, 3); // まっすぐ下へ
+  // 底でそのまま受け身（底の高さで転がる）。影も底に
+  const roll = pinchHeroAt(0.1, 'good', i);
+  expect(roll.pose).toBe('roll');
+  expect(roll.y).toBeCloseTo(-MANHOLE_DEPTH, 3);
+  expect(roll.groundY).toBeCloseTo(-MANHOLE_DEPTH, 3);
+  expect(pinchHeroAt(3, 'perfect', i).y).toBeCloseTo(-MANHOLE_DEPTH, 3);
+  expect(pinchHeroAt(0.1, 'miss', i).y).toBeCloseTo(-MANHOLE_DEPTH, 3);
 });

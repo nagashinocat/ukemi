@@ -154,7 +154,7 @@ function renderPinch(s, outcome, levelIndex) {
   hero.setPose(st.pose, st.t, st.y, st.z, st.opts);
   stage.updateObjects(s);
   hero.worldPos(tmp);
-  stage.setShadow(st.y, tmp.z, 0);
+  stage.setShadow(st.y, tmp.z, st.groundY ?? 0);
   const sk = stages()[levelIndex].id === 'slap' ? EVENING_SKY : PINCH_SKY;
   scene.background = sk;
   scene.fog.color.copy(sk);
@@ -174,8 +174,11 @@ function pinchCamera(s, levelIndex, dt, snap = false) {
   hero.worldPos(tmp);
   const st = stages()[levelIndex];
   const o = pinchObjectAt(s, levelIndex);
-  const yc = 1.0 + Math.max(0, tmp.y) * 0.7;
-  const side = () => { camWant.set(-6.5, yc + 1.0, tmp.z); lookWant.set(0, yc, tmp.z); };
+  const yc = 1.0 + (tmp.y > 0 ? tmp.y * 0.7 : tmp.y); // 穴に落ちたら下までついていく
+  const side = () => {
+    if (tmp.y < -0.9) { camWant.set(-6.5, Math.min(-0.3, tmp.y + 1.2), tmp.z); lookWant.set(0, tmp.y + 0.6, tmp.z); return; } // 地面の下（断面）
+    camWant.set(-6.5, yc + 1.0, tmp.z); lookWant.set(0, yc, tmp.z);
+  };
   if (s < 0 && (st.from === 'front' || st.from === 'back')) {
     const sign = st.from === 'front' ? 1 : -1; // 迫ってくる側
     const ahead = Math.max(-8, Math.min(8, o.z - tmp.z));
@@ -187,7 +190,8 @@ function pinchCamera(s, levelIndex, dt, snap = false) {
   } else {
     side();
   }
-  const k = snap ? 1 : 1 - Math.exp(-dt * (s < 0 ? 9 : 8)); // 吹っ飛ぶ主人公をしっかり追う
+  // 吹っ飛ぶ主人公をしっかり追う。穴に落ちていくときはぴったり
+  const k = snap || tmp.y < -0.9 ? 1 : 1 - Math.exp(-dt * (s < 0 ? 9 : 8));
   camera.position.lerp(camWant, k);
   pinchLook.lerp(lookWant, k);
   camera.lookAt(pinchLook);

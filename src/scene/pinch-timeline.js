@@ -32,8 +32,16 @@ const P = (i) => PINCH[i];
 // 押されて転がる向き：前（+Z）から来たら -Z、それ以外は +Z
 export const pushSign = (i) => (P(i).from === 'front' ? -1 : 1);
 
-// ぶつかる前の向き（合格発表だけ掲示板 = +X のほうを見ている）
-const preYaw = (i) => (P(i).id === 'exam' ? Math.PI / 2 : 0);
+// マンホール：穴の深さ（m）と、穴の縁から底まで落ちる秒（自由落下）
+export const MANHOLE_DEPTH = 3.4;
+const MANHOLE_FALL_SEC = Math.sqrt((2 * MANHOLE_DEPTH) / 9.8);
+
+// ぶつかる前の向き。合格発表だけ掲示板（+X）を見ていて、「落ちた…」と崩れながら前（+Z）へ向き直る
+const preYaw = (i, s = 0) => {
+  if (P(i).id !== 'exam') return 0;
+  const k = Math.min(1, Math.max(0, (s + 0.5) / 0.5));
+  return (Math.PI / 2) * (1 - k * k * (3 - 2 * k));
+};
 
 function before(s, i) {
   const id = P(i).id;
@@ -49,8 +57,10 @@ function before(s, i) {
     return { pose: 'walk', t: s, y: 0, z: s * 1.2 };
   }
   if (id === 'manhole') {
-    if (s > -0.3) return { pose: 'trip', t: 1 + s / 0.3, y: 0, z: s * 1.2 };
-    return { pose: 'walk', t: s, y: 0, z: s * 1.2 };
+    // 蓋のないマンホールへ歩いていき、踏み外して、まっすぐ下へ落ちる（自由落下）
+    if (s < -MANHOLE_FALL_SEC) return { pose: 'walk', t: s, y: 0, z: (s + MANHOLE_FALL_SEC) * 1.2 - 1.0 };
+    const u = (s + MANHOLE_FALL_SEC) / MANHOLE_FALL_SEC;
+    return { pose: 'trip', t: Math.min(1, u * 1.5), y: -MANHOLE_DEPTH * u * u, z: -1.0, groundY: -MANHOLE_DEPTH }; // 前へ傾くので、足は穴の手前寄り // 前のめりのまま落ちて、底で受け身へ
   }
   if (id === 'exam') {
     // 番号を探して…落ちた…と崩れ落ちる
@@ -62,11 +72,18 @@ function before(s, i) {
 }
 
 export function pinchHeroAt(s, outcome, i) {
+  const st = heroAt(s, outcome, i);
+  // マンホールは穴の底で受け身をとる
+  if (P(i).id === 'manhole' && s >= 0) return { ...st, y: st.y - MANHOLE_DEPTH, groundY: -MANHOLE_DEPTH };
+  return st;
+}
+
+function heroAt(s, outcome, i) {
   const dir = pushSign(i);
   const yaw0 = preYaw(i);
   if (s < 0) {
     const b = before(s, i);
-    return { ...b, yaw: yaw0, worldZ: b.z, opts: {} };
+    return { ...b, yaw: preYaw(i, s), worldZ: b.z, opts: {} };
   }
   if (outcome === 'miss') {
     if (P(i).from === 'self') return { pose: 'splat', t: s, y: 0, z: 0, yaw: yaw0, worldZ: 0, opts: {} };
@@ -80,7 +97,7 @@ export function pinchHeroAt(s, outcome, i) {
     return { pose: 'splat', t: s - FLY, y: 0, z: dir * dist, yaw: 0, worldZ: dir * dist, opts: {} };
   }
   const target = dir > 0 ? 0 : Math.PI;
-  const total = 2 * Math.PI + (target - yaw0); // なぜか1回転して、受け身しやすい向きへ
+  const total = target - yaw0; // なぜか受け身しやすい向きへ向く（前から来たら半回転、後ろから・自分で転ぶときは回らない）
   const fly = P(i).fly;
   const blow = P(i).blow;
   if (s < fly) {
