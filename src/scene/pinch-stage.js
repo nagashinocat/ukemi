@@ -2,14 +2,13 @@
 // 主人公は z 軸の上を動き、カメラは -X 側から見る。奥（+X）が背景。
 import * as THREE from 'three';
 import { PINCH } from '../pinch.js';
-import { pinchObjectAt, STAIRS_TOP_Z } from './pinch-timeline.js';
+import { pinchObjectAt, STAIRS_TOP_Z, ROBOT } from './pinch-timeline.js';
 import { canvasTex, windowTex, mat, box, ground, city, setSeed, rnd } from './stage.js';
 import { loadGltf } from './models.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { createRig, applyPose, lerpBones } from './pose.js';
+import { createRig, applyPose } from './pose.js';
 import { POSES } from './poses.js';
-import { STAND } from './ukemi-roll.js';
-import { bullPose, sumoPose } from './creatures.js';
+import { bullPose, sumoPose, slapPose } from './creatures.js';
 
 const lam = (c, extra) => mat(c, extra);
 const leanQ = new THREE.Quaternion();
@@ -153,6 +152,130 @@ const cyclistTex = canvasTex(128, 288, (c, w, h) => {
   c.fillStyle = '#7a2020'; shape(() => { c.ellipse(cx, 59, 5, 6, 0, 0, Math.PI * 2); });
   c.fillStyle = '#8fd0ff'; shape(() => { c.moveTo(cx + 26, 30); c.quadraticCurveTo(cx + 32, 40, cx + 26, 44); c.quadraticCurveTo(cx + 20, 40, cx + 26, 30); });
 });
+
+// ---- 巨大ロボ（全高およそ32m。正面は -Z、右腕は +X 側） ----
+// 金属らしいつや（環境マップがなくても暗くならないように Phong のハイライトで出す）
+function metal(color, { metalness = 0.5, roughness = 0.4, emissive } = {}) {
+  return new THREE.MeshPhongMaterial({
+    color, specular: new THREE.Color(0xffffff).multiplyScalar(0.25 + 0.5 * metalness), shininess: 20 + 80 * (1 - roughness),
+    ...(emissive ? { emissive } : {}),
+  });
+}
+const M = {
+  white: metal(0xe8ecf2, { metalness: 0.35, roughness: 0.45 }),
+  blue: metal(0x2a4fb8),
+  red: metal(0xc92a2a),
+  dark: metal(0x3a404c, { metalness: 0.7, roughness: 0.5 }),
+  gold: metal(0xf2b632, { metalness: 0.8, roughness: 0.3 }),
+  joint: metal(0x6c7684, { metalness: 0.8, roughness: 0.35 }),
+  eye: metal(0xfff27a, { emissive: 0xffd23a }),
+  core: metal(0x7ff0ff, { emissive: 0x30d8ff }),
+};
+function part(geo, m, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz);
+  return mesh;
+}
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const C = (rt, rb, h, seg = 16) => new THREE.CylinderGeometry(rt, rb, h, seg);
+const S = (r) => new THREE.SphereGeometry(r, 20, 14);
+
+function mecha() {
+  const g = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    const x = sx * 3.1;
+    // 足（つま先が前へ出た厚い装甲）
+    g.add(part(B(3.6, 2.0, 6.2), M.dark, x, 1.0, -0.6), part(B(3.2, 1.2, 2.0), M.red, x, 2.2, -2.9));
+    g.add(part(S(1.3), M.joint, x, 3.0, 0)); // 足首
+    // すね（白い装甲に、ふくらはぎの噴射口とひざ当て）
+    g.add(part(B(3.4, 7.6, 3.8), M.white, x, 7.3, 0));
+    g.add(part(B(2.4, 2.0, 0.6), M.dark, x, 5.2, -1.95), part(B(2.4, 2.0, 0.6), M.dark, x, 7.6, -1.95)); // すねのスリット
+    g.add(part(C(0.7, 0.9, 1.2), M.dark, x, 5.0, 2.2, Math.PI / 2));
+    g.add(part(B(3.0, 3.0, 1.3), M.blue, x, 11.0, -2.2, -0.2)); // ひざ当て
+    g.add(part(S(1.5), M.joint, x, 11.2, 0)); // ひざ
+    // もも
+    g.add(part(B(2.8, 5.4, 3.0), M.joint, x, 14.4, 0));
+    g.add(part(B(3.1, 2.4, 3.3), M.blue, x, 13.0, 0));
+  }
+  // 腰と前垂れ（スカート装甲）
+  g.add(part(B(7.6, 3.0, 4.4), M.dark, 0, 18.0, 0));
+  g.add(part(B(2.4, 3.2, 0.5), M.white, -1.5, 16.3, -2.4, 0.25), part(B(2.4, 3.2, 0.5), M.white, 1.5, 16.3, -2.4, 0.25));
+  g.add(part(B(1.4, 1.2, 0.6), M.red, 0, 18.4, -2.4));
+  for (const sx of [-1, 1]) g.add(part(B(0.5, 3.4, 3.4), M.white, sx * 4.0, 16.6, 0, 0, 0, sx * 0.15));
+  // おなか（関節の段）と胸
+  g.add(part(B(6.0, 2.2, 3.8), M.joint, 0, 20.5, 0));
+  for (let k = 0; k < 3; k++) g.add(part(B(4.6, 0.35, 0.3), M.dark, 0, 19.9 + k * 0.6, -1.95));
+  g.add(part(B(10.0, 6.4, 5.8), M.blue, 0, 24.8, 0));
+  // 胸の装甲と排気口
+  for (const sx of [-1, 1]) {
+    g.add(part(B(3.6, 2.8, 0.8), M.white, sx * 2.6, 26.0, -3.0, -0.1));
+    for (let k = 0; k < 4; k++) g.add(part(B(2.6, 0.3, 0.2), M.dark, sx * 2.6, 25.0 + k * 0.55, -3.45));
+  }
+  g.add(part(C(1.25, 1.25, 0.6, 24), M.gold, 0, 23.2, -2.95, Math.PI / 2)); // 胸の動力炉の枠
+  g.add(part(C(0.95, 0.95, 0.7, 24), M.core, 0, 23.2, -3.0, Math.PI / 2)); // 光る動力炉
+  g.add(part(B(8.6, 1.0, 0.6), M.red, 0, 21.9, -2.95));
+  // 背中の推進器
+  for (const sx of [-1, 1]) g.add(part(C(1.0, 1.4, 5, 12), M.dark, sx * 2.2, 25.0, 3.6));
+  // 首と頭
+  g.add(part(C(1.0, 1.3, 1.6), M.joint, 0, 28.6, 0));
+  g.add(part(B(3.8, 3.4, 3.8), M.white, 0, 30.9, 0));
+  g.add(part(B(3.9, 1.4, 3.9), M.blue, 0, 32.6, 0.1)); // かぶと
+  g.add(part(B(3.0, 0.55, 0.3), M.dark, 0, 31.4, -1.95)); // 目のまわり
+  const eyeL = part(B(1.1, 0.32, 0.2), M.eye, -0.75, 31.4, -2.08), eyeR = part(B(1.1, 0.32, 0.2), M.eye, 0.75, 31.4, -2.08);
+  g.add(eyeL, eyeR);
+  g.add(part(B(1.6, 1.2, 0.4), M.joint, 0, 30.0, -2.0)); // 口の部分
+  for (let k = 0; k < 3; k++) g.add(part(B(1.2, 0.12, 0.1), M.dark, 0, 29.7 + k * 0.3, -2.22));
+  g.add(part(B(0.7, 0.9, 0.5), M.red, 0, 32.7, -2.0)); // ひたいの飾り
+  g.add(part(B(0.35, 3.2, 0.25), M.gold, -1.0, 34.0, -2.0, 0, 0, 0.62), part(B(0.35, 3.2, 0.25), M.gold, 1.0, 34.0, -2.0, 0, 0, -0.62)); // V字のつの
+  for (const sx of [-1, 1]) g.add(part(C(0.8, 0.8, 0.6, 16), M.joint, sx * 2.1, 31.2, 0, 0, 0, Math.PI / 2)); // 耳
+  // 肩（大きな肩当て）
+  for (const sx of [-1, 1]) {
+    g.add(part(S(1.9), M.joint, sx * 6.2, 25.6, 0));
+    g.add(part(B(4.2, 3.6, 4.8), M.white, sx * 7.0, 27.0, 0, 0, 0, sx * -0.12));
+    g.add(part(B(4.4, 0.8, 5.0), M.red, sx * 7.0, 28.9, 0, 0, 0, sx * -0.12));
+  }
+  // 左腕（下ろしている）
+  g.add(part(B(2.4, 6.6, 2.6), M.joint, -7.4, 21.0, 0));
+  g.add(part(S(1.4), M.joint, -7.4, 17.4, 0));
+  g.add(part(B(3.2, 6.4, 3.4), M.white, -7.4, 13.8, 0));
+  g.add(part(B(3.4, 1.0, 3.6), M.blue, -7.4, 16.4, 0));
+  g.add(part(B(2.6, 2.6, 2.8), M.dark, -7.4, 9.4, 0)); // 拳
+  // 右腕（主人公へまっすぐ向けた砲身のような腕。先から拳が飛ぶ）
+  const arm = new THREE.Group();
+  arm.position.set(7.2, ROBOT.shoulder[1], 0);
+  arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(...ROBOT.dir));
+  const L = ROBOT.armLen;
+  arm.add(part(B(2.4, 2.6, 6.2), M.joint, 0, 0, -3.4));
+  arm.add(part(S(1.5), M.joint, 0, 0, -6.6));
+  arm.add(part(B(3.2, 3.4, 5.4), M.white, 0, 0, -9.6));
+  arm.add(part(B(3.4, 1.0, 3.0), M.blue, 0, 1.9, -9.8));
+  arm.add(part(C(1.25, 1.25, 1.0, 20), M.dark, 0, 0, -L + 0.3, Math.PI / 2)); // 拳の付け根（発射口）
+  g.add(arm);
+  return { group: g, eyes: [eyeL, eyeR] };
+}
+
+// ロケットパンチの拳（前は -Z）。setFlame で後ろの噴射の炎を出す
+function rocketFist() {
+  const g = new THREE.Group();
+  g.add(part(B(2.4, 2.4, 2.4), M.dark, 0, 0, 0));
+  for (let k = 0; k < 4; k++) g.add(part(B(0.5, 0.55, 0.5), M.joint, -0.9 + k * 0.6, 0.65, -1.3)); // こぶし
+  g.add(part(B(0.7, 1.0, 1.4), M.joint, 1.35, -0.2, -0.3)); // 親指
+  g.add(part(C(1.25, 1.25, 1.4, 20), M.white, 0, 0, 1.6, Math.PI / 2)); // 手首
+  g.add(part(C(1.3, 1.3, 0.35, 20), M.red, 0, 0, 1.2, Math.PI / 2));
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa22a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flame = part(new THREE.ConeGeometry(1.0, 5, 16, 1, true), flameMat, 0, 0, 4.7, Math.PI / 2);
+  const core = part(new THREE.ConeGeometry(0.55, 3, 12, 1, true), coreMat, 0, 0, 3.8, Math.PI / 2);
+  g.add(flame, core);
+  return {
+    group: g,
+    setFlame(k, s) {
+      flame.visible = core.visible = k > 0;
+      const f = 1 + 0.18 * Math.sin(s * 60) + 0.1 * Math.sin(s * 37);
+      flame.scale.set(f, f * (0.8 + 0.4 * k), f); core.scale.set(f, f, f);
+    },
+  };
+}
 
 // Meshy のモデル（彼女・力士・牛）を読み込んで、大きさをそろえる
 async function actor(url, height, { prefix, onlyBones = false } = {}) {
@@ -385,29 +508,19 @@ const STAGES = {
   },
   robot: (g) => {
     ground(g); city(g);
-    const r = new THREE.Group();
-    const metal = 0x8d98a8;
-    r.add(box(9, 12, 6, lam(0x5f6b7d), 0, 18, 0)); // 胴
-    r.add(box(3, 18, 3, lam(metal), -2.6, 0, 0), box(3, 18, 3, lam(metal), 2.6, 0, 0)); // 脚
-    r.add(box(5, 4.4, 4.4, lam(metal), 0, 30, 0)); // 頭
-    for (const x of [-1.2, 1.2]) { const e = sphere(0.6, 0xff3030, { emissive: 0xff2020 }); e.position.set(x, 32.4, -2.3); r.add(e); }
-    r.add(box(2.4, 9, 2.4, lam(metal), 6, 21, 0)); // 左腕（下ろしたまま）
-    r.position.set(12, 0, 34); r.rotation.y = Math.PI;
-    g.add(r);
-    // 伸びてくる右腕と拳
-    const arm = cyl(0.7, 0.9, 1, metal);
-    const fist = box(1.9, 1.9, 1.9, lam(0x6b7688), 0, -0.95, 0);
-    const fistG = new THREE.Group(); fistG.add(fist); g.add(arm, fistG);
-    const shoulder = new THREE.Vector3(9.5, 27, 31);
-    const tmp = new THREE.Vector3();
+    const r = mecha();
+    r.group.position.set(ROBOT.shoulder[0] - 7.2, 0, ROBOT.shoulder[2]);
+    g.add(r.group);
+    // 発射される拳（ロケットパンチ）
+    const fist = rocketFist();
+    g.add(fist.group);
+    const dir = new THREE.Vector3(...ROBOT.dir);
     return {
       update(s, o) {
-        fistG.position.set(o.x, o.y, o.z + 0.95);
-        tmp.copy(fistG.position).sub(shoulder);
-        const len = tmp.length();
-        arm.scale.set(1, len, 1);
-        arm.position.copy(shoulder).addScaledVector(tmp, 0.5);
-        arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tmp.normalize());
+        // o は拳の当たる面。拳の中心は少し後ろ
+        fist.group.position.set(o.x, o.y, o.z).addScaledVector(dir, -1.3);
+        fist.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+        fist.setFlame(o.flying ? 1 : 0, s);
       },
     };
   },
@@ -426,13 +539,7 @@ const STAGES = {
         slot.position.set(o.x, 0, o.z + 0.2);
         let bones;
         if (o.walking) bones = POSES.walk(s).bones;
-        else {
-          // 右手を大きく振りかぶって、ビンタ
-          const k = o.slap;
-          const wind = { ...STAND, Spine: [0, 25, 0], RightArm: [0, -40, -35], RightForeArm: [0, -40, 0] };
-          const hit = { ...STAND, Spine: [0, -30, 0], RightArm: [0, 70, 10], RightForeArm: [0, 10, 0] };
-          bones = k <= 0 ? lerpBones(STAND, wind, Math.min(1, (s + 1.2) / 0.6)) : lerpBones(wind, hit, k);
-        }
+        else bones = slapPose(s).bones; // にらむ → 振りかぶる → 体をひねって振り抜く → ぷいっ
         applyPose(woman.rig, { bones });
       },
     };

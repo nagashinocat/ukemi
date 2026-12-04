@@ -31,3 +31,21 @@ test('力士：仕切り（両手をつく）→ 立ち合いで低く当たる 
   expect(t.phase).toBe('tachiai');
   expect(sumoPose(0.2, {}).phase).toBe('push');
 });
+
+test('ビンタ：にらんで構える → 右手を後ろへ振りかぶる → 体をひねって振り抜く → 顔をそむける', async () => {
+  const { slapPose } = await import('../src/scene/creatures.js');
+  expect(slapPose(-1.0).phase).toBe('glare');
+  const wind = slapPose(-0.25), hit = slapPose(0), follow = slapPose(0.15), after = slapPose(0.9);
+  expect(wind.phase).toBe('windup');
+  expect(hit.phase).toBe('swing');
+  expect(follow.phase).toBe('follow');
+  expect(after.phase).toBe('huff');
+  // 振りかぶりで上体を右へひねり（右肩が後ろ）、当てるときは左へ
+  expect(wind.bones.Spine[1]).toBeLessThan(-10);
+  expect(hit.bones.Spine[1]).toBeGreaterThan(10);
+  // 腕：振りかぶりは後ろ（Y が負）、当てるときは前（Y が正）
+  expect(wind.bones.RightArm[1]).toBeLessThan(-20);
+  expect(hit.bones.RightArm[1]).toBeGreaterThan(60);
+  // 振り抜きは当てたところより先まで
+  expect(follow.bones.RightArm[1]).toBeGreaterThan(hit.bones.RightArm[1]);
+});

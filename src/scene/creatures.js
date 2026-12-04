@@ -187,3 +187,59 @@ export function sumoPose(s, o) {
   bones.Spine = [bones.Spine[0] + breathe, 0, 0];
   return { phase: 'shikiri', bones, lean: SHIKIRI_LEAN * settle };
 }
+
+// ---- 彼女のビンタ ----
+// 平手打ちは、腕だけでなく体のひねりで打つ。
+//   構え：肩をいからせ、少し前かがみでにらむ
+//   振りかぶり：右肩を後ろへ引いて上体を右へひねり、右手は耳の横まで上げる（手のひらは相手へ）。左手は前でバランス
+//   振り抜き：左足を踏み込み、上体を左へ一気に戻しながら、腕を横から前へ振る。手は顔の高さで当たり、そのまま体の前を通って左まで抜ける
+//   そのあと：腕を下ろし、ぷいっと顔をそむける
+// 時間（s：当たる瞬間からの秒）：構え〜-0.5、振りかぶり -0.5〜-0.12、振り -0.12〜0、振り抜き 0〜0.4、そのあと
+const SLAP = {
+  glare: {
+    Spine: [10, 0, 0], Neck: [8, 0, 0], Head: [6, 0, 0],
+    RightShoulder: [0, 0, -8], LeftShoulder: [0, 0, 8],
+    RightArm: [0, 0, 68], LeftArm: [0, 0, -68], RightForeArm: [0, 20, 0], LeftForeArm: [0, -20, 0],
+  },
+  windup: {
+    Spine: [4, -24, 0], Spine1: [0, -12, 0], Neck: [0, 12, 0], Head: [4, 16, 0],
+    RightArm: [0, -45, -8], RightForeArm: [0, 0, -100], RightHand: [0, 0, -20],
+    LeftArm: [0, -40, -62], LeftForeArm: [0, -45, 0],
+    RightUpLeg: [6, 0, 0], LeftUpLeg: [-6, 0, 0],
+  },
+  swing: {
+    Spine: [6, 30, 0], Spine1: [0, 14, 0], Neck: [0, -12, 0], Head: [0, -18, 0],
+    RightArm: [0, 82, -14], RightForeArm: [0, 15, 0], RightHand: [0, 0, 0],
+    LeftArm: [0, 30, -70], LeftForeArm: [0, -20, 0],
+    LeftUpLeg: [-22, 0, 0], LeftLeg: [14, 0, 0], RightUpLeg: [10, 0, 0],
+  },
+  follow: {
+    Spine: [8, 46, 0], Spine1: [0, 18, 0], Neck: [0, -16, 0], Head: [0, -16, 0],
+    RightArm: [0, 125, -2], RightForeArm: [0, 40, 0],
+    LeftArm: [0, 40, -72], LeftForeArm: [0, -20, 0],
+    LeftUpLeg: [-22, 0, 0], LeftLeg: [14, 0, 0], RightUpLeg: [10, 0, 0],
+  },
+  huff: {
+    Spine: [-4, 8, 0], Neck: [-6, 25, 0], Head: [-14, 38, 0], // あごを上げて、ぷいっ
+    RightArm: [0, 0, 72], LeftArm: [0, 0, -72], RightForeArm: [0, 25, 0], LeftForeArm: [0, -25, 0],
+  },
+};
+function mixBones(a, b, k) {
+  const out = {};
+  for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[n] ?? [0, 0, 0], y = b[n] ?? [0, 0, 0];
+    out[n] = [lerp(x[0], y[0], k), lerp(x[1], y[1], k), lerp(x[2], y[2], k)];
+  }
+  return out;
+}
+export function slapPose(s) {
+  if (s < -0.5) return { phase: 'glare', bones: mixBones(STAND, SLAP.glare, smooth((s + 1.2) / 0.3)) };
+  if (s < -0.12) return { phase: 'windup', bones: mixBones(SLAP.glare, SLAP.windup, smooth((s + 0.5) / 0.3)) };
+  if (s <= 0.02) {
+    // 振りは一気に（後半ほど速い）
+    const k = Math.min(1, Math.pow((s + 0.12) / 0.12, 1.6));
+    return { phase: 'swing', bones: mixBones(SLAP.windup, SLAP.swing, k) };
+  }
+  if (s < 0.4) return { phase: 'follow', bones: mixBones(SLAP.swing, SLAP.follow, 1 - Math.pow(1 - Math.min(1, (s - 0.02) / 0.14), 2)) };
+  return { phase: 'huff', bones: mixBones(SLAP.follow, SLAP.huff, smooth((s - 0.4) / 0.35)) };
+}

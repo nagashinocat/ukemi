@@ -5,6 +5,17 @@ import { rollDurSec } from './timeline.js';
 import { rollKeys } from './ukemi-roll.js';
 import { TACHIAI_SEC } from './creatures.js';
 
+// 巨大ロボ：右肩から主人公へ腕をまっすぐ向け、その先から拳を発射する
+const ROBOT_SHOULDER = [10, 25.5, 70]; // 全身が見えるように遠くに立つ
+const ROBOT_TARGET = [0, 1.2, 0.9];
+const ROBOT_ARM = 13; // 肩から拳の付け根まで（m）
+export const ROBOT = (() => {
+  const d = ROBOT_TARGET.map((v, k) => v - ROBOT_SHOULDER[k]);
+  const len = Math.hypot(...d);
+  const dir = d.map((v) => v / len);
+  return { shoulder: ROBOT_SHOULDER, target: ROBOT_TARGET, dir, armLen: ROBOT_ARM, launch: ROBOT_SHOULDER.map((v, k) => v + dir[k] * ROBOT_ARM), flySec: 1.6 };
+})();
+
 const BULL_CHARGE_SEC = 1.1; // 地面をかいてから突進するまで（突進は1.1秒）
 
 export const STAIRS_TOP_Z = -3.2;
@@ -119,10 +130,12 @@ export function pinchObjectAt(s, i) {
     case 'train': return s < 0 ? { x: 0, y: 0, z: a > 0.5 ? -4.6 : -0.6 - 8 * a } : { x: 0, y: 0, z: -0.6 + 1.2 * (1 - Math.exp(-4 * s)) };
     case 'meteor': return s <= 0 ? { x: 0, y: 1 + 60 * a, z: 0.5 + 20 * a } : { x: 0, y: -1.5, z: 0.5, gone: true };
     case 'robot': {
-      // 巨大ロボの拳（本体は奥に立っている）
-      if (s < -0.6) return { x: 0, y: 6, z: 16 };
-      if (s < 0) return { x: 0, y: 1.2 + 4.8 * (a / 0.6), z: 0.9 + 15.1 * (a / 0.6) };
-      return { x: 0, y: 1.2, z: 0.9 - 0.8 * (1 - Math.exp(-5 * s)) };
+      // ロケットパンチ：腕の先についている拳が発射され、だんだん速く飛んでくる（返すのは拳の当たる面）
+      if (s >= 0) return { x: 0, y: 1.2, z: 0.9 - 0.8 * (1 - Math.exp(-5 * s)) };
+      if (a > ROBOT.flySec) return { x: ROBOT.launch[0], y: ROBOT.launch[1], z: ROBOT.launch[2], armed: true };
+      const u = Math.pow(1 - a / ROBOT.flySec, 1.7);
+      const [lx, ly, lz] = ROBOT.launch, [tx, ty, tz] = ROBOT.target;
+      return { x: lx + (tx - lx) * u, y: ly + (ty - ly) * u, z: lz + (tz - lz) * u, flying: true };
     }
     case 'slap': {
       // 彼女が歩いてきて、止まって、ビンタ

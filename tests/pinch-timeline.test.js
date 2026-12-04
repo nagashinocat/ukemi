@@ -95,3 +95,17 @@ test('倒れかけた勢いのまま受け身に入る（いったん直立に�
   const i = idx('banana');
   expect(pinchHeroAt(rollDurSec(i) * 0.8, 'good', i).t).toBeCloseTo(0.8, 3);
 });
+
+test('巨大ロボはロケットパンチ：拳は腕の先についていて、発射されるとだんだん速く飛んでくる', async () => {
+  const { ROBOT } = await import('../src/scene/pinch-timeline.js');
+  const i = idx('robot');
+  const armed = pinchObjectAt(-3, i);
+  expect(armed.armed).toBe(true);
+  expect([armed.x, armed.y, armed.z].map((v) => +v.toFixed(3))).toEqual(ROBOT.launch.map((v) => +v.toFixed(3)));
+  const f1 = pinchObjectAt(-ROBOT.flySec * 0.9, i), f2 = pinchObjectAt(-ROBOT.flySec * 0.5, i), f3 = pinchObjectAt(-ROBOT.flySec * 0.1, i);
+  expect(f2.flying).toBe(true);
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  expect(d(f2, f3)).toBeGreaterThan(d(f1, f2)); // 加速
+  const hit = pinchObjectAt(0, i);
+  expect(hit.y).toBeCloseTo(1.2, 3);
+});
